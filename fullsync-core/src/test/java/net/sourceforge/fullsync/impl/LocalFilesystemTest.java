@@ -19,9 +19,15 @@
  */
 package net.sourceforge.fullsync.impl;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.nio.charset.StandardCharsets;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import net.sourceforge.fullsync.ConnectionDescription;
 
@@ -69,5 +75,17 @@ public class LocalFilesystemTest extends FilesystemTestBase {
 	@Test
 	public void testPublishUpdateUpdatesModifiedFile() throws Exception {
 		super.testPublishUpdateUpdatesModifiedFile();
+	}
+
+	@Test
+	@DisabledOnOs(value = OS.WINDOWS, disabledReason = "file names can't contain a colon")
+	public void testFileNameLookingLikeAnUri() throws Exception {
+		var name = "file:notes.txt";
+		var content = "content";
+		createNewFileWithContents(testingDst, name, getLastModified(), content);
+		try (var connection = createConnection(getDestinationConnectionDescription(), false);
+			var in = connection.getRoot().getChild(name).getInputStream()) {
+			assertEquals(content, new String(in.readAllBytes(), StandardCharsets.UTF_8));
+		}
 	}
 }
