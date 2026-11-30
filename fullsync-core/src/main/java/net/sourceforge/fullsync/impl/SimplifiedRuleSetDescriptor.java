@@ -49,6 +49,8 @@ public class SimplifiedRuleSetDescriptor extends RuleSetDescriptor {
 	private static final String ATTRIBUTE_PATTERNS_TYPE = "patternsType"; //$NON-NLS-1$
 	private static final String ATTRIBUTE_SYNC_SUBS = "syncSubs"; //$NON-NLS-1$
 	private static final String PATTERN_TYPE_REG_EXP = "RegExp"; //$NON-NLS-1$
+	/** up to 0.10.4 the root node was named "." and so every stored path started with "./". */
+	private static final String LEGACY_ROOT_PATH_PREFIX = "./"; //$NON-NLS-1$
 	private final boolean syncSubDirs;
 	private final String ignorePattern;
 	private final String takePattern;
@@ -131,6 +133,9 @@ public class SimplifiedRuleSetDescriptor extends RuleSetDescriptor {
 				for (var i = 0; i < numOfDirs; i++) {
 					var subDirElement = (Element) subdirFiltersNodeList.item(i);
 					var path = subDirElement.getAttribute(ATTRIBUTE_PATH);
+					if (path.startsWith(LEGACY_ROOT_PATH_PREFIX)) {
+						path = path.substring(LEGACY_ROOT_PATH_PREFIX.length());
+					}
 					fileFilterNodeList = subDirElement.getElementsByTagName(ELEMENT_FILE_FILTER);
 					if (fileFilterNodeList.getLength() > 0) {
 						var subDirFileFilterElement = (Element) fileFilterNodeList.item(0);
