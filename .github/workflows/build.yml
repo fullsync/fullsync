@@ -10,8 +10,16 @@ on:
   merge_group:
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  build-os:
+    name: build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -25,4 +33,19 @@ jobs:
       - run: ./gradlew assemble
       - run: ./gradlew spotlessCheck test jacocoRootReport
       - name: Coveralls GitHub Action
-        uses: coverallsapp/github-action@v2.3.8
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          flag-name: ${{ matrix.os }}
+          parallel: true
+
+  # "build" is the required status check: it only passes when the build passed on every OS
+  build:
+    if: always()
+    needs: build-os
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge the coverage of all OSes
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          parallel-finished: true
+      - run: test "${{ needs.build-os.result }}" = success
