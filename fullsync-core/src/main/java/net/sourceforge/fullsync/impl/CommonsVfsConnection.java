@@ -23,12 +23,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URISyntaxException;
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.commons.vfs2.Capability;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemOptions;
+import org.apache.commons.vfs2.NameScope;
 import org.apache.commons.vfs2.VFS;
 
 import net.sourceforge.fullsync.ConnectionDescription;
@@ -67,6 +69,20 @@ public class CommonsVfsConnection implements FileSystemConnection {
 		return new FileImpl(this, name, parent, directory, false);
 	}
 
+	/**
+	 * Resolves relative to the base instead of using {@link FSFile#getFsAbsolutePath()}: Commons VFS resolves absolute paths
+	 * against the root of the file system, which is not the root of the host for every provider (for SMB it is the share).
+	 */
+	private FileObject resolve(final FSFile file) throws org.apache.commons.vfs2.FileSystemException {
+		var names = new ArrayDeque<String>();
+		for (var f = file; null != f.getParent(); f = f.getParent()) {
+			names.addFirst(f.getName());
+		}
+		// keeps a name like "file:notes.txt" from being parsed as an URI
+		names.addFirst("."); //$NON-NLS-1$
+		return base.resolveFile(String.join("/", names), NameScope.DESCENDENT_OR_SELF); //$NON-NLS-1$
+	}
+
 	private FSFile buildNode(final FSFile parent, final FileObject file) throws org.apache.commons.vfs2.FileSystemException {
 		var name = file.getName().getBaseName();
 		FSFile n = new FileImpl(this, name, parent, file.isFolder(), true);
@@ -82,7 +98,7 @@ public class CommonsVfsConnection implements FileSystemConnection {
 	public final Map<String, FSFile> getChildren(final FSFile dir) throws IOException {
 		try {
 			Map<String, FSFile> children = new HashMap<>();
-			var obj = base.resolveFile(dir.getFsAbsolutePath());
+			var obj = resolve(dir);
 			if (obj.exists() && obj.isFolder()) {
 				var list = obj.getChildren();
 				for (FileObject element : list) {
@@ -98,14 +114,14 @@ public class CommonsVfsConnection implements FileSystemConnection {
 
 	@Override
 	public final boolean makeDirectory(final FSFile dir) throws IOException {
-		var obj = base.resolveFile(dir.getFsAbsolutePath());
+		var obj = resolve(dir);
 		obj.createFolder();
 		return true;
 	}
 
 	@Override
 	public final boolean writeFileAttributes(final FSFile file) throws IOException {
-		var obj = base.resolveFile(file.getFsAbsolutePath());
+		var obj = resolve(file);
 		var content = obj.getContent();
 		boolean setLastModified;
 		if (obj.isFolder()) {
@@ -122,19 +138,19 @@ public class CommonsVfsConnection implements FileSystemConnection {
 
 	@Override
 	public final InputStream readFile(final FSFile file) throws IOException {
-		var obj = base.resolveFile(file.getFsAbsolutePath());
+		var obj = resolve(file);
 		return obj.getContent().getInputStream();
 	}
 
 	@Override
 	public final OutputStream writeFile(final FSFile file) throws IOException {
-		var obj = base.resolveFile(file.getFsAbsolutePath());
+		var obj = resolve(file);
 		return obj.getContent().getOutputStream();
 	}
 
 	@Override
 	public final boolean delete(final FSFile node) throws IOException {
-		var obj = base.resolveFile(node.getFsAbsolutePath());
+		var obj = resolve(node);
 		return obj.delete();
 	}
 
