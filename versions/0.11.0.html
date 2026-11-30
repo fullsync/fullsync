@@ -14,7 +14,8 @@
 	<li>File filters: invalid numbers for file age and file size are reported while typing.</li>
 	<li>Removed the remote control of another FullSync instance, including the command line options -p / --remoteport and -a / --password. FullSync refuses to start if these options are still used.</li>
 	<li>Fix daemon mode ( -d ) stopping right after it was started, it now keeps running until it is stopped.</li>
-	<li>Command line: -r / --run now reports success or failure through the exit code and prints an error if the profile doesn't exist. Closing FullSync and --help don't report an error exit code anymore.</li>
+	<li>Imported profiles and the results of synchronizations are saved right away instead of when FullSync is closed. Daemon mode ( -d ) now saves the results too.</li>
+	<li>Command line: -r/ --run now reports success or failure through the exit code and prints an error if the profile doesn't exist. Closing FullSync and --help don't report an error exit code anymore.</li>
 	<li>Closing FullSync during a synchronization doesn't abort it anymore, FullSync waits up to five minutes for it to finish.</li>
 	<li>All dialogs now remember their size and position. The saved position of the main window is reset once by the update.</li>
 	<li>Dialogs only block the window they belong to instead of all of FullSync.</li>

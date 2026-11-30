@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -203,5 +204,54 @@ public class ProfileManagerTest {
 		assertTrue(latch.await(1, TimeUnit.SECONDS), "ProfileChanged event triggered");
 		var p2 = profileManager.getProfileById(p.getId());
 		assertEquals("Updated Profile Name", p2.getName());
+	}
+
+	private File copyToTmpDir(String profilesFileName) throws IOException {
+		var tmpFile = new File(tmpDir, UUID.randomUUID() + ".xml");
+		Files.copy(new File(profilesFileName).toPath(), tmpFile.toPath());
+		return tmpFile;
+	}
+
+	private XmlBackedProfileManager reload(File profilesFile) {
+		var reloaded = new XmlBackedProfileManager(new EventBus());
+		reloaded.setProfilesFileName(profilesFile.getAbsolutePath());
+		reloaded.loadProfiles();
+		return reloaded;
+	}
+
+	@Test
+	public void testImportedProfilesAreSaved() throws IOException {
+		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
+		profileManager.setProfilesFileName(profilesFile.getAbsolutePath());
+		assertTrue(profileManager.loadProfiles(), "Load profiles");
+		assertTrue(profileManager.loadProfiles("src/test/resources/profile-1_1-schedule.xml"), "Import profiles");
+		var reloaded = reload(profilesFile);
+		assertEquals(2, reloaded.getProfiles().size(), "Imported profile survives a restart");
+		assertNotNull(reloaded.getProfileByName("Test Profile with Schedule"), "Imported profile survives a restart");
+	}
+
+	@Test
+	public void testLastErrorIsSaved() throws IOException {
+		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
+		profileManager.setProfilesFileName(profilesFile.getAbsolutePath());
+		// FullSyncModule registers every injected instance with the event bus
+		eventBus.register(profileManager);
+		assertTrue(profileManager.loadProfiles(), "Load profiles");
+		profileManager.getProfileById("5ed254fc-ac55-4a50-a0db-ac9c03f071fc").setLastError(42, "Test Error Message");
+		var p = reload(profilesFile).getProfileById("5ed254fc-ac55-4a50-a0db-ac9c03f071fc");
+		assertEquals(42, p.getLastErrorLevel(), "Last error level survives a restart");
+		assertEquals("Test Error Message", p.getLastErrorString(), "Last error message survives a restart");
+	}
+
+	@Test
+	public void testLoadingDoesNotSave() throws IOException {
+		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
+		var lastModified = profilesFile.lastModified();
+		assertTrue(profilesFile.setLastModified(lastModified - 10_000), "Age the profiles file");
+		lastModified = profilesFile.lastModified();
+		profileManager.setProfilesFileName(profilesFile.getAbsolutePath());
+		eventBus.register(profileManager);
+		assertTrue(profileManager.loadProfiles(), "Load profiles");
+		assertEquals(lastModified, profilesFile.lastModified(), "Loading the profiles doesn't rewrite them");
 	}
 }
