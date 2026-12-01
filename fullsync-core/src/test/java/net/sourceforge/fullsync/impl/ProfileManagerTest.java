@@ -257,6 +257,18 @@ public class ProfileManagerTest {
 	}
 
 	@Test
+	public void testLastScheduleTimeIsSaved() throws IOException {
+		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
+		profileManager.setProfilesFileName(profilesFile.getAbsolutePath());
+		eventBus.register(profileManager);
+		assertTrue(profileManager.loadProfiles(), "Load profiles");
+		var lastScheduleTime = System.currentTimeMillis();
+		profileManager.getProfileById("5ed254fc-ac55-4a50-a0db-ac9c03f071fc").setLastScheduleTime(lastScheduleTime);
+		var p = reload(profilesFile).getProfileById("5ed254fc-ac55-4a50-a0db-ac9c03f071fc");
+		assertEquals(lastScheduleTime, p.getLastScheduleTime(), "Last schedule time survives a restart");
+	}
+
+	@Test
 	public void testSavingBeforeLoadingKeepsProfiles() throws IOException {
 		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
 		profileManager.setProfilesFileName(profilesFile.getAbsolutePath());

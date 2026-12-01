@@ -45,6 +45,7 @@ class ProfileImpl implements Profile {
 	private static final String ATTRIBUTE_LAST_UPDATE = "lastUpdate"; //$NON-NLS-1$
 	private static final String ATTRIBUTE_LAST_ERROR_LEVEL = "lastErrorLevel"; //$NON-NLS-1$
 	private static final String ATTRIBUTE_LAST_ERROR_STRING = "lastErrorString"; //$NON-NLS-1$
+	private static final String ATTRIBUTE_LAST_SCHEDULE_TIME = "lastScheduleTime"; //$NON-NLS-1$
 	private final EventBus eventBus;
 	private final String id;
 	private final String name;
@@ -92,6 +93,15 @@ class ProfileImpl implements Profile {
 		}
 		catch (NumberFormatException e) {
 			// TODO: log a warning
+		}
+
+		if (element.hasAttribute(ATTRIBUTE_LAST_SCHEDULE_TIME)) {
+			try {
+				lastScheduleTime = Long.parseLong(element.getAttribute(ATTRIBUTE_LAST_SCHEDULE_TIME));
+			}
+			catch (NumberFormatException e) {
+				// TODO: log a warning
+			}
 		}
 
 		return new ProfileImpl(eventBus, profileId, profileName, description, synchronizationType, src, dst, usedRuleset, schedulingEnabled,
@@ -240,6 +250,9 @@ class ProfileImpl implements Profile {
 		}
 		if (null != lastUpdate) {
 			elem.setAttribute(ATTRIBUTE_LAST_UPDATE, String.valueOf(lastUpdate.getTime()));
+		}
+		if (0 != lastScheduleTime) {
+			elem.setAttribute(ATTRIBUTE_LAST_SCHEDULE_TIME, String.valueOf(lastScheduleTime));
 		}
 
 		elem.appendChild(RuleSetDescriptor.serialize(ruleSet, doc));
