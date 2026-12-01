@@ -1,0 +1,25 @@
+<ul data-version="0.11.0" data-date="00000000" data-manual="manual.html">
+	<li>FullSync now requires Java 21 or newer.</li>
+	<li>Added support for macOS on Apple Silicon.</li>
+	<li>Removed support for macOS on 64 bit Intel processors.</li>
+	<li>Removed support for macOS on 32 bit Intel processors.</li>
+	<li>Removed support for Linux on 32 bit Intel / AMD processors.</li>
+	<li>Removed support for Windows on 32 bit Intel / AMD processors.</li>
+	<li>Windows: FullSync is now started with fullsync64.exe only, the 32 bit fullsync.exe is gone.</li>
+	<li>Profiles are saved in a new format that older versions of FullSync can't read. Keep a copy of your profiles.xml if you might want to go back to 0.10.4.</li>
+	<li>FTP profiles created with older versions: the path is now relative to the directory the server puts you in after login instead of the top most directory of the server. Please check the path of your FTP profiles after updating.</li>
+	<li>FTP and SFTP: added the option "Restrict to the default directory." to choose if the path starts at the directory the server puts you in after login.</li>
+	<li>File filters: a file age given in days now really means days. Older versions treated one day as two and a half days, so rules using days match different files than before.</li>
+	<li>File filters: invalid regular expressions are reported instead of being ignored, thanks to <a href="https://github.com/zdatze">Katharina Brunnmayr</a> ( <a href="https://github.com/fullsync/fullsync/commit/1036738db836720dd6d97f1be5e9c71b694a17ab">https://github.com/fullsync/fullsync/commit/1036738db836720dd6d97f1be5e9c71b694a17ab</a> ).</li>
+	<li>File filters: invalid numbers for file age and file size are reported while typing.</li>
+	<li>Removed the remote control of another FullSync instance, including the command line options -p / --remoteport and -a / --password. FullSync refuses to start if these options are still used.</li>
+	<li>Fix daemon mode ( -d ) stopping right after it was started, it now keeps running until it is stopped.</li>
+	<li>Command line: -r / --run now reports success or failure through the exit code and prints an error if the profile doesn't exist. Closing FullSync and --help don't report an error exit code anymore.</li>
+	<li>Closing FullSync during a synchronization doesn't abort it anymore, FullSync waits up to five minutes for it to finish.</li>
+	<li>All dialogs now remember their size and position. The saved position of the main window is reset once by the update.</li>
+	<li>Dialogs only block the window they belong to instead of all of FullSync.</li>
+	<li>FullSync only asks before exiting if the scheduler is running.</li>
+	<li>File sizes are shown more compact and now go up to TiB.</li>
+	<li>The manual isn't opened automatically on the first start anymore.</li>
+	<li>Finished the German translation and made more of the user interface translatable ( <a href="https://github.com/fullsync/fullsync/pull/2">https://github.com/fullsync/fullsync/pull/2</a>, <a href="https://github.com/fullsync/fullsync/pull/3">https://github.com/fullsync/fullsync/pull/3</a> ).</li>
+</ul>
