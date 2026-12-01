@@ -65,6 +65,7 @@ public class XmlBackedProfileManager implements ProfileManager {
 	private final EventBus eventBus;
 	private String profilesFileName;
 	private final Map<String, Profile> profiles = new HashMap<>();
+	private volatile boolean loaded;
 
 	@Inject
 	public XmlBackedProfileManager(EventBus eventBus) {
@@ -78,7 +79,9 @@ public class XmlBackedProfileManager implements ProfileManager {
 
 	@Override
 	public boolean loadProfiles() {
-		return readProfiles(profilesFileName);
+		var result = readProfiles(profilesFileName);
+		loaded = true;
+		return result;
 	}
 
 	/**
@@ -86,11 +89,11 @@ public class XmlBackedProfileManager implements ProfileManager {
 	 */
 	@Override
 	public boolean loadProfiles(String profilesFileName) {
-		var loaded = readProfiles(profilesFileName);
-		if (loaded) {
+		var imported = readProfiles(profilesFileName);
+		if (imported) {
 			save();
 		}
-		return loaded;
+		return imported;
 	}
 
 	/**
@@ -185,6 +188,10 @@ public class XmlBackedProfileManager implements ProfileManager {
 
 	@Override
 	public synchronized void save() {
+		if (!loaded) {
+			// saving before the profiles were loaded would replace them with an empty list
+			return;
+		}
 		try {
 			Document doc = XmlUtils.newDocumentBuilder().newDocument();
 			var e = doc.createElement("Profiles"); //$NON-NLS-1$

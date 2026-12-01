@@ -185,7 +185,8 @@ public class Main implements Launcher { // NO_UCD
 		final var prefrencesFile = configDir + FullSync.PREFERENCES_PROPERTIES;
 		final var injector = Guice.createInjector(new FullSyncModule(line, prefrencesFile));
 		final var rtConfig = injector.getInstance(RuntimeConfiguration.class);
-		injector.getInstance(ProfileManager.class).setProfilesFileName(profilesFile);
+		final var profileManager = injector.getInstance(ProfileManager.class);
+		profileManager.setProfilesFileName(profilesFile);
 		final var scheduledExecutorService = injector.getInstance(ScheduledExecutorService.class);
 		final EventListener deadEventListener = new EventListener() {
 			private final Logger logger = LoggerFactory.getLogger("DeadEventLogger"); //$NON-NLS-1$
@@ -212,6 +213,8 @@ public class Main implements Launcher { // NO_UCD
 			catch (InterruptedException e) {
 				// not relevant
 			}
+			// the event bus stopped delivering events with the executor: the results of runs that finished since were not saved
+			profileManager.save();
 			logger.debug("shutdown hook finished, releasing main thread semaphore"); //$NON-NLS-1$
 			sem.release();
 		}));

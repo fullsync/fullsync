@@ -257,6 +257,14 @@ public class ProfileManagerTest {
 	}
 
 	@Test
+	public void testSavingBeforeLoadingKeepsProfiles() throws IOException {
+		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
+		profileManager.setProfilesFileName(profilesFile.getAbsolutePath());
+		profileManager.save();
+		assertEquals(1, reload(profilesFile).getProfiles().size(), "Profiles that were never loaded are not overwritten");
+	}
+
+	@Test
 	public void testLoadingDoesNotSave() throws IOException {
 		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
 		var lastModified = profilesFile.lastModified();
