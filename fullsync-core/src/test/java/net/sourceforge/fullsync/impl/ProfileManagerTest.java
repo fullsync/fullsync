@@ -30,6 +30,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Date;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -241,6 +242,18 @@ public class ProfileManagerTest {
 		var p = reload(profilesFile).getProfileById("5ed254fc-ac55-4a50-a0db-ac9c03f071fc");
 		assertEquals(42, p.getLastErrorLevel(), "Last error level survives a restart");
 		assertEquals("Test Error Message", p.getLastErrorString(), "Last error message survives a restart");
+	}
+
+	@Test
+	public void testLastUpdateIsSaved() throws IOException {
+		var profilesFile = copyToTmpDir("src/test/resources/profile-1_2-filefilter.xml");
+		profileManager.setProfilesFileName(profilesFile.getAbsolutePath());
+		eventBus.register(profileManager);
+		assertTrue(profileManager.loadProfiles(), "Load profiles");
+		var lastUpdate = new Date();
+		profileManager.getProfileById("5ed254fc-ac55-4a50-a0db-ac9c03f071fc").setLastUpdate(lastUpdate);
+		var p = reload(profilesFile).getProfileById("5ed254fc-ac55-4a50-a0db-ac9c03f071fc");
+		assertEquals(lastUpdate, p.getLastUpdate(), "Last update survives a restart");
 	}
 
 	@Test

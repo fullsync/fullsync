@@ -87,7 +87,7 @@ class ProfileImpl implements Profile {
 
 		try {
 			var c = Calendar.getInstance(TimeZone.getTimeZone("GMT")); //$NON-NLS-1$
-			c.setTimeInMillis(Integer.parseInt(element.getAttribute(ATTRIBUTE_LAST_UPDATE)));
+			c.setTimeInMillis(Long.parseLong(element.getAttribute(ATTRIBUTE_LAST_UPDATE)));
 			lastUpdate = c.getTime();
 		}
 		catch (NumberFormatException e) {
