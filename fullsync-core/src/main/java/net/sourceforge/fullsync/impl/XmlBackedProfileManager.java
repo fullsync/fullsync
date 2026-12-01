@@ -45,6 +45,7 @@ import org.w3c.dom.Node;
 import org.xml.sax.SAXException;
 
 import com.google.common.eventbus.EventBus;
+import com.google.common.eventbus.Subscribe;
 
 import net.sourceforge.fullsync.DataParseException;
 import net.sourceforge.fullsync.ExceptionHandler;
@@ -64,6 +65,7 @@ public class XmlBackedProfileManager implements ProfileManager {
 	private final EventBus eventBus;
 	private String profilesFileName;
 	private final Map<String, Profile> profiles = new HashMap<>();
+	private volatile boolean loaded;
 
 	@Inject
 	public XmlBackedProfileManager(EventBus eventBus) {
@@ -77,11 +79,32 @@ public class XmlBackedProfileManager implements ProfileManager {
 
 	@Override
 	public boolean loadProfiles() {
-		return loadProfiles(profilesFileName);
+		var result = readProfiles(profilesFileName);
+		loaded = true;
+		return result;
 	}
 
+	/**
+	 * imports the profiles of another file, they are saved right away as nothing else would save them.
+	 */
 	@Override
 	public boolean loadProfiles(String profilesFileName) {
+		var imported = readProfiles(profilesFileName);
+		if (imported) {
+			save();
+		}
+		return imported;
+	}
+
+	/**
+	 * the results of the last run of a profile only change the profile itself, save them when they change.
+	 */
+	@Subscribe
+	private void onProfileChanged(ProfileChanged profileChanged) {
+		save();
+	}
+
+	private boolean readProfiles(String profilesFileName) {
 		var file = new File(profilesFileName);
 		if (file.exists() && (file.length() > 0)) {
 			try {
@@ -165,6 +188,10 @@ public class XmlBackedProfileManager implements ProfileManager {
 
 	@Override
 	public synchronized void save() {
+		if (!loaded) {
+			// saving before the profiles were loaded would replace them with an empty list
+			return;
+		}
 		try {
 			Document doc = XmlUtils.newDocumentBuilder().newDocument();
 			var e = doc.createElement("Profiles"); //$NON-NLS-1$
