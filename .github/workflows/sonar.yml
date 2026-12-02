@@ -28,7 +28,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          # 25 is the toolchain of the application, 21 runs Gradle: the last one becomes JAVA_HOME
+          java-version: |
+            25
+            21
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
       - name: Run Sonar scan

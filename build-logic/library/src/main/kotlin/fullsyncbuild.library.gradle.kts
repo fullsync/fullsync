@@ -6,15 +6,10 @@ plugins {
 	`java-library`
 	id("com.diffplug.spotless")
 	id("jacoco")
+	id("fullsyncbuild.toolchain")
 }
 
 group = "net.sourceforge.fullsync"
-
-java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
-	}
-}
 
 dependencies {
 	if (name != "fullsync-logger") {
