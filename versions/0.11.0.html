@@ -1,11 +1,16 @@
 <ul data-version="0.11.0" data-date="00000000" data-manual="manual.html">
-	<li>FullSync now requires Java 21 or newer.</li>
+	<li>Linux and macOS: FullSync now requires Java 21 or newer.</li>
+	<li>Windows: FullSync comes with its own Java runtime, Java doesn't need to be installed anymore.</li>
 	<li>Added support for macOS on Apple Silicon.</li>
 	<li>Removed support for macOS on 64 bit Intel processors.</li>
 	<li>Removed support for macOS on 32 bit Intel processors.</li>
 	<li>Removed support for Linux on 32 bit Intel / AMD processors.</li>
 	<li>Removed support for Windows on 32 bit Intel / AMD processors.</li>
-	<li>Windows: FullSync is now started with fullsync64.exe only, the 32 bit fullsync.exe is gone.</li>
+	<li>Added support for Windows on 64 bit ARM processors.</li>
+	<li>Windows: FullSync is now started with FullSync.exe, fullsync.exe and fullsync64.exe are gone. Shortcuts and scheduled tasks that start them have to be changed.</li>
+	<li>Windows: use FullSync-cli.exe on the command line, it shows the output of FullSync in the console.</li>
+	<li>Windows: FullSync can now be started more than once at the same time, the launcher doesn't prevent a second instance anymore.</li>
+	<li>Windows: the installer is a MSI package now, it replaces an installed older version of FullSync.</li>
 	<li>Profiles are saved in a new format that older versions of FullSync can't read. Keep a copy of your profiles.xml if you might want to go back to 0.10.4.</li>
 	<li>FTP profiles created with older versions: the path is now relative to the directory the server puts you in after login instead of the top most directory of the server. Please check the path of your FTP profiles after updating.</li>
 	<li>FTP and SFTP: added the option "Restrict to the default directory." to choose if the path starts at the directory the server puts you in after login.</li>

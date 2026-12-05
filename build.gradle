@@ -2,6 +2,7 @@ import org.apache.tools.ant.filters.FixCrLfFilter
 
 plugins {
 	id "distribution"
+	id "jvm-toolchains"
 	alias(libs.plugins.offlineDependencies)
 	alias(libs.plugins.versions)
 	alias(libs.plugins.spotless)
@@ -36,6 +37,8 @@ subprojects {
 configurations {
 	dist
 }
+
+def fullsyncCoreJarPath = "lib/${group}-fullsync-core.jar"
 
 gradle.projectsEvaluated {
 	def deps = rootProject.dependencies
@@ -160,23 +163,141 @@ distributions {
 			with versionsCopySpec
 		}
 	}
-	windows {
-		contents {
-			duplicatesStrategy = DuplicatesStrategy.WARN
-			from('resources') {
-				include 'fullsync*.exe'
-				include 'fullsync*.ini'
-			}
-			from('LICENSE') {
-				eolFilter(delegate, "crlf")
-				rename('LICENSE', 'LICENSE.txt')
-			}
-			from(renderChangeLog) {
-				eolFilter(delegate, "crlf")
-			}
-			with manualCopySpec
-			with versionsCopySpec
+}
+
+// The Windows distribution is an application image made by jpackage: FullSync.exe with its own Java runtime.
+// jpackage can't cross-build, the image is always for the operating system and architecture the build runs on.
+def hostOsName = System.getProperty('os.name').toLowerCase()
+def hostOs = ['windows', 'mac'].find { hostOsName.contains(it) } ?: 'linux'
+// SWT opts to call AMD64 "x86_64"
+def hostArch = System.getProperty('os.arch') == 'amd64' ? 'x86_64' : System.getProperty('os.arch')
+def hostEol = hostOs == 'windows' ? 'crlf' : 'lf'
+def jpackageDir = layout.buildDirectory.dir('jpackage')
+def jpackageBaseName = "${project.name}-${version}-${hostOs}-${hostArch}"
+def consoleLauncherName = "${project.name}-cli"
+
+// jdeps, jlink and jpackage have to be the ones of the JDK FullSync is compiled for
+def jdk = {
+	def toolchain = project(':fullsync-core').java.toolchain
+	javaToolchains.launcherFor(toolchain).get().metadata
+}
+def jpackageMetadata = {
+	[
+		'--name', project.name,
+		'--app-version', version,
+		'--vendor', 'the FullSync Team',
+		'--copyright', project(':fullsync-core').tasks.jar.manifest.attributes['Copyright'],
+		// Windows shows the description as the name of the process
+		'--description', project.name,
+	]
+}
+
+// modules jdeps can't find because they are only reached through service loaders:
+// charsets of FTP servers, elliptic curves for TLS and SSH, translated date and number formats
+def serviceModules = ['jdk.charsets', 'jdk.crypto.ec', 'jdk.localedata']
+
+tasks.register('jpackageInput', Sync) {
+	description = 'Collect the files of the application image'
+	duplicatesStrategy = DuplicatesStrategy.WARN
+	into jpackageDir.map { it.dir('input') }
+	from('LICENSE') {
+		eolFilter(delegate, hostEol)
+		rename('LICENSE', 'LICENSE.txt')
+	}
+	from(renderChangeLog) {
+		eolFilter(delegate, hostEol)
+	}
+	with manualCopySpec
+	with versionsCopySpec
+}
+
+tasks.register('jpackageModules', Exec) {
+	description = 'Find the Java modules FullSync needs'
+	def lib = jpackageDir.map { it.dir('input/lib') }
+	def modules = jpackageDir.map { it.file('modules.txt') }
+	inputs.files(tasks.named('jpackageInput'))
+	inputs.property('serviceModules', serviceModules)
+	outputs.file modules
+	doFirst {
+		executable = jdk().installationPath.file('bin/jdeps').asFile
+		args '--ignore-missing-deps', '--multi-release', jdk().languageVersion.asInt(), '--print-module-deps',
+			'--class-path', lib.get().file('*').asFile.path
+		// only the jars of FullSync itself: jdeps follows them into the class path,
+		// as arguments the libraries with a module descriptor would have to resolve as modules, which they don't
+		args lib.get().asFileTree.matching { include "${project.group}-*.jar" }.files
+		standardOutput = new ByteArrayOutputStream()
+	}
+	doLast {
+		def found = standardOutput.toString().trim().split(',') as List
+		modules.get().asFile.text = (found + serviceModules).toSorted().unique().join(',')
+	}
+}
+
+tasks.register('jpackageImage', Exec) {
+	description = "Build the application image for ${hostOs} ${hostArch}"
+	group = 'distribution'
+	def input = jpackageDir.map { it.dir('input') }
+	def modules = jpackageDir.map { it.file('modules.txt') }
+	def image = jpackageDir.map { it.dir('image') }
+	def consoleLauncher = jpackageDir.map { it.file("${consoleLauncherName}.properties") }
+	def translations = fileTree('fullsync-ui/src/main/resources') {
+		include '**/messages_*.properties'
+	}
+	inputs.files(tasks.named('jpackageInput'), tasks.named('jpackageModules'), translations)
+	inputs.file('resources/fullsync.ico')
+	outputs.dir image
+	doFirst {
+		// jpackage refuses to write into an existing image
+		delete image
+		def locales = ['en'] + translations.files.collect { it.name.replaceAll(/^messages_(.+)\.properties$/, '$1') }.toSorted()
+		executable = jdk().installationPath.file('bin/jpackage').asFile
+		args '--type', 'app-image', '--dest', image.get().asFile.path
+		args jpackageMetadata()
+		args '--input', input.get().asFile.path,
+			'--main-jar', fullsyncCoreJarPath,
+			'--add-modules', modules.get().asFile.text,
+			'--jlink-options', "--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress zip-6 --include-locales ${locales.join(',')}",
+			'--java-options', '-XX:MaxRAMPercentage=50'
+		if (hostOs == 'windows') {
+			// FullSync.exe has no console: a second launcher shows the output on the command line
+			consoleLauncher.get().asFile.text = 'win-console=true\nwin-menu=false\nwin-shortcut=false\n'
+			args '--icon', file('resources/fullsync.ico').path,
+				'--add-launcher', "${consoleLauncherName}=${consoleLauncher.get().asFile.path}"
 		}
+	}
+}
+
+tasks.register('jpackageZip', Zip) {
+	description = "Pack the application image for ${hostOs} ${hostArch}"
+	group = 'distribution'
+	from tasks.named('jpackageImage')
+	archiveFileName = "${jpackageBaseName}.zip"
+	destinationDirectory = layout.buildDirectory.dir('distributions')
+}
+
+tasks.register('jpackageInstaller', Exec) {
+	description = "Build the Windows installer for ${hostArch} (needs the WiX Toolset 3)"
+	group = 'distribution'
+	def installer = jpackageDir.map { it.dir('installer') }
+	inputs.files(tasks.named('jpackageImage'))
+	inputs.file('FullSync.warsetup')
+	outputs.dir installer
+	doFirst {
+		delete installer
+		// the installers up to 0.10.4 were built from this project: with their upgrade UUID the new installer replaces them
+		def upgradeUuid = new groovy.xml.XmlSlurper().parse(file('FullSync.warsetup')).@projectUpgradeUuid.text()
+		executable = jdk().installationPath.file('bin/jpackage').asFile
+		args '--type', 'msi', '--dest', installer.get().asFile.path,
+			'--app-image', jpackageDir.get().dir("image/${project.name}").asFile.path
+		args jpackageMetadata()
+		args '--license-file', jpackageDir.get().file('input/LICENSE.txt').asFile.path,
+			'--win-upgrade-uuid', upgradeUuid,
+			'--win-dir-chooser', '--win-menu', '--win-shortcut-prompt'
+	}
+	doLast {
+		// jpackage doesn't put the architecture into the name of the installer
+		def msi = installer.get().asFileTree.singleFile
+		msi.renameTo(new File(msi.parentFile, "${jpackageBaseName}.msi"))
 	}
 }
 
@@ -184,7 +305,6 @@ distZip.enabled = false
 distTar.enabled = false
 linuxDistZip.enabled = false
 macDistZip.enabled = false
-windowsDistTar.enabled = false
 
 tasks.withType(Tar).configureEach {
 	compression = Compression.GZIP
@@ -197,23 +317,17 @@ tasks.withType(Tar).configureEach {
 	installMacDist.dependsOn taskName
 	macDistTar.dependsOn taskName
 
-	installWindowsDist.dependsOn taskName
-	windowsDistZip.dependsOn taskName
+	jpackageInput.dependsOn taskName
 }
-
-installWindowsDist.dependsOn ':fullsync-launcher:jar'
-windowsDistZip.dependsOn ':fullsync-launcher:jar'
 
 assembleDist {
 	dependsOn assembleLinuxDist
 	dependsOn assembleMacDist
-	dependsOn assembleWindowsDist
 }
 
 installDist {
 	dependsOn installLinuxDist
 	dependsOn installMacDist
-	dependsOn installWindowsDist
 }
 
 static def mapArtifactToFilename(a) {
@@ -227,40 +341,31 @@ gradle.projectsEvaluated {
 	def buildUltils = project(':fullsync-build-utils')
 	renderChangeLog.classpath = buildUltils.configurations.runtimeClasspath + buildUltils.jar.outputs.files
 
-	def ui = project(':fullsync-ui')
-	def resolvedUiDist = ui.configurations.dist.resolvedConfiguration
-	def commonContents = copySpec {}
-	resolvedUiDist.resolvedArtifacts.each { a ->
-		commonContents.with copySpec {
-			def f = a.file
-			into('lib') {
-				from(f.path) {
-					rename(f.name, mapArtifactToFilename(a))
+	def libContents = { Configuration configuration ->
+		def resolved = configuration.resolvedConfiguration
+		def contents = copySpec {}
+		resolved.resolvedArtifacts.each { a ->
+			contents.with copySpec {
+				def f = a.file
+				into('lib') {
+					from(f.path) {
+						rename(f.name, mapArtifactToFilename(a))
+					}
 				}
 			}
 		}
-	}
-	commonContents.with copySpec {
-		into('lib') {
-			from resolvedUiDist.files - resolvedUiDist.resolvedArtifacts*.file
+		contents.with copySpec {
+			into('lib') {
+				from resolved.files - resolved.resolvedArtifacts*.file
+			}
 		}
+		return contents
 	}
+	def ui = project(':fullsync-ui')
+	def commonContents = libContents(ui.configurations.dist)
 	distributions.linux.contents.with commonContents
 	distributions.mac.contents.with commonContents
-	distributions.windows.contents.with commonContents
-
-	def launcher = project(':fullsync-launcher')
-	def resolvedLauncherDist = launcher.configurations.dist.resolvedConfiguration
-	resolvedLauncherDist.resolvedArtifacts.each { a ->
-		distributions.windows.contents.with copySpec {
-			def f = a.file
-			into('lib') {
-				from(f.path) {
-					rename(f.name, mapArtifactToFilename(a))
-				}
-			}
-		}
-	}
+	jpackageInput.with libContents(ui.configurations.hostDist)
 
 	subprojects.findAll { subproject ->
 		subproject.pluginManager.hasPlugin('java')
@@ -308,7 +413,7 @@ tasks.sonarqube {
 	}
 }
 
-def fullsyncCoreJar = layout.buildDirectory.file("install/${project.name}-mac/lib/net.sourceforge.fullsync-fullsync-core.jar")
+def fullsyncCoreJar = layout.buildDirectory.file("install/${project.name}-mac/${fullsyncCoreJarPath}")
 
 tasks.register('run', JavaExec) {
 	dependsOn installMacDist
@@ -324,18 +429,6 @@ tasks.register('debug', JavaExec) {
 	dependsOn installLinuxDist
 	mainClass = '-jar'
 	args fullsyncCoreJar.get().asFile.path, "-v"
-	debug = true
-	enableAssertions = true
-	systemProperties = [
-		"org.eclipse.swt.graphics.Resource.reportNonDisposed": true
-	]
-}
-
-tasks.register('debugLauncher', JavaExec) {
-	dependsOn installWindowsDist
-	mainClass = '-jar'
-
-	args layout.buildDirectory.file("install/${project.name}-windows/lib/net.sourceforge.fullsync-fullsync-launcher.jar").get().asFile.path, "-v"
 	debug = true
 	enableAssertions = true
 	systemProperties = [

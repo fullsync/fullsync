@@ -31,6 +31,10 @@ fun Configuration.addLocalSWTVersion() {
 val dist by configurations.creating
 dist.extendsFrom(configurations.runtimeClasspath.get())
 
+// what an application image for the operating system and architecture of the build needs: only their SWT fragment
+val hostDist by configurations.creating
+hostDist.extendsFrom(configurations.runtimeClasspath.get())
+
 dependencies {
 	implementation(project(":fullsync-core"))
 	implementation(project(":fullsync-utils"))
@@ -44,6 +48,7 @@ dependencies {
 		exclude(group = "org.apache.hadoop")
 	}
 	dist(project(":fullsync-ui"))
+	hostDist(project(":fullsync-ui"))
 }
 
 dist.addSWTDependency("linux", "x86_64")
