@@ -1,7 +1,10 @@
+import groovy.json.JsonOutput
+import java.security.MessageDigest
 import org.apache.tools.ant.filters.FixCrLfFilter
 
 plugins {
 	id "distribution"
+	id "jvm-toolchains"
 	alias(libs.plugins.offlineDependencies)
 	alias(libs.plugins.versions)
 	alias(libs.plugins.spotless)
@@ -35,6 +38,124 @@ subprojects {
 
 configurations {
 	dist
+	windowsLauncher
+	windowsConsoleLauncher
+	windowsJdk
+}
+
+def fullsyncCoreJarPath = "lib/${group}-fullsync-core.jar"
+
+// how the downloads name the architecture of the Windows distribution
+def windowsArch = [roast: 'x86_64', temurin: 'x64']
+
+dependencies {
+	windowsLauncher "fourlastor-alexandria.roast:roast-win-${windowsArch.roast}.exe:${libs.versions.roast.get()}@zip"
+	windowsConsoleLauncher "fourlastor-alexandria.roast:roast-win-console-${windowsArch.roast}.exe:${libs.versions.roast.get()}@zip"
+	windowsJdk "net.adoptium.temurin:windows:${libs.versions.temurin.windows.get()}:${windowsArch.temurin}@zip"
+}
+
+// SHA-256 of the downloads above: nothing else verifies them and the launchers are shipped as they are
+def windowsDownloads = [
+	(configurations.windowsLauncher): 'ab4ce84505470932693532fb0fd1e1510619113e1e992dfee6bdf16fea378393',
+	(configurations.windowsConsoleLauncher): '04e698e53993a5d28f89f05f2c4242822fec6ffe7046085244e8659df9a7fb20',
+	(configurations.windowsJdk): 'bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2',
+]
+
+// the launcher reads app/<name of the exe>.json
+def windowsLauncherNames = [gui: project.name, console: "${project.name}-cli"]
+
+// java.se plus what is only reached through reflection or service loaders:
+// TLS and SSH ciphers, the Windows key store, Kerberos, charsets of FTP servers, translated date formats.
+def windowsRuntimeModules = [
+	'java.se',
+	'jdk.charsets',
+	'jdk.crypto.cryptoki',
+	'jdk.crypto.ec',
+	'jdk.crypto.mscapi',
+	'jdk.localedata',
+	'jdk.naming.dns',
+	'jdk.net',
+	'jdk.security.auth',
+	'jdk.security.jgss',
+	'jdk.unsupported',
+	'jdk.zipfs',
+]
+
+tasks.register('verifyWindowsDownloads') {
+	description = 'Compare the downloaded Windows launchers and JDK with their expected checksums'
+	def marker = layout.buildDirectory.file('windows/downloads-verified.txt')
+	inputs.files(windowsDownloads.keySet())
+	inputs.property('checksums', windowsDownloads.values().join(' '))
+	outputs.file marker
+	doLast {
+		windowsDownloads.each { configuration, expected ->
+			def file = configuration.singleFile
+			def digest = MessageDigest.getInstance('SHA-256')
+			file.eachByte(1 << 16) { buffer, length ->
+				digest.update(buffer, 0, length)
+			}
+			def actual = HexFormat.of().formatHex(digest.digest())
+			if (actual != expected) {
+				throw new GradleException("${file.name}: SHA-256 is ${actual} but ${expected} was expected")
+			}
+		}
+		marker.get().asFile.text = windowsDownloads.values().join('\n')
+	}
+}
+
+tasks.register('windowsJmods', Sync) {
+	description = 'Unpack the modules of the Windows JDK'
+	dependsOn 'verifyWindowsDownloads'
+	from({ zipTree(configurations.windowsJdk.singleFile) }) {
+		include '*/jmods/*.jmod'
+		eachFile {
+			path = name
+		}
+	}
+	includeEmptyDirs = false
+	into layout.buildDirectory.dir('windows/jmods')
+}
+
+tasks.register('windowsRuntime', Exec) {
+	description = 'Link the Java runtime that is shipped with the Windows distribution'
+	def jmods = tasks.named('windowsJmods')
+	def runtime = layout.buildDirectory.dir('windows/runtime')
+	inputs.files(jmods)
+	inputs.property('modules', windowsRuntimeModules)
+	outputs.dir runtime
+	args '--module-path', layout.buildDirectory.dir('windows/jmods').get().asFile.path,
+		'--add-modules', windowsRuntimeModules.join(','),
+		'--include-locales', 'en,de',
+		'--strip-debug', '--no-header-files', '--no-man-pages', '--compress', 'zip-6',
+		'--output', runtime.get().asFile.path
+	doFirst {
+		// jlink only links modules of its own Java version and refuses to write into an existing directory
+		def toolchain = project(':fullsync-core').java.toolchain
+		executable = javaToolchains.launcherFor(toolchain).get().metadata.installationPath.file('bin/jlink').asFile
+		delete runtime
+	}
+}
+
+tasks.register('windowsLauncherConfig') {
+	description = 'Write the configuration of the Windows launchers'
+	def directory = layout.buildDirectory.dir('windows/app')
+	def config = providers.provider {
+		JsonOutput.prettyPrint(JsonOutput.toJson([
+			classPath: [fullsyncCoreJarPath],
+			mainClass: project(':fullsync-core').tasks.jar.manifest.attributes['Main-Class'],
+			vmArgs: ['-Xmx1024m'],
+		]))
+	}
+	inputs.property('config', config)
+	inputs.property('names', windowsLauncherNames.values().join(' '))
+	outputs.dir directory
+	doLast {
+		delete directory
+		mkdir directory
+		windowsLauncherNames.values().each { name ->
+			directory.get().file("${name}.json").asFile.text = config.get()
+		}
+	}
 }
 
 gradle.projectsEvaluated {
@@ -163,9 +284,17 @@ distributions {
 	windows {
 		contents {
 			duplicatesStrategy = DuplicatesStrategy.WARN
-			from('resources') {
-				include 'fullsync*.exe'
-				include 'fullsync*.ini'
+			windowsLauncherNames.each { kind, name ->
+				def launcher = kind == 'gui' ? configurations.windowsLauncher : configurations.windowsConsoleLauncher
+				from({ zipTree(launcher.singleFile) }) {
+					rename { "${name}.exe" }
+				}
+			}
+			into('app') {
+				from tasks.named('windowsLauncherConfig')
+			}
+			into('runtime') {
+				from tasks.named('windowsRuntime')
 			}
 			from('LICENSE') {
 				eolFilter(delegate, "crlf")
@@ -201,8 +330,8 @@ tasks.withType(Tar).configureEach {
 	windowsDistZip.dependsOn taskName
 }
 
-installWindowsDist.dependsOn ':fullsync-launcher:jar'
-windowsDistZip.dependsOn ':fullsync-launcher:jar'
+installWindowsDist.dependsOn 'verifyWindowsDownloads'
+windowsDistZip.dependsOn 'verifyWindowsDownloads'
 
 assembleDist {
 	dependsOn assembleLinuxDist
@@ -248,19 +377,6 @@ gradle.projectsEvaluated {
 	distributions.linux.contents.with commonContents
 	distributions.mac.contents.with commonContents
 	distributions.windows.contents.with commonContents
-
-	def launcher = project(':fullsync-launcher')
-	def resolvedLauncherDist = launcher.configurations.dist.resolvedConfiguration
-	resolvedLauncherDist.resolvedArtifacts.each { a ->
-		distributions.windows.contents.with copySpec {
-			def f = a.file
-			into('lib') {
-				from(f.path) {
-					rename(f.name, mapArtifactToFilename(a))
-				}
-			}
-		}
-	}
 
 	subprojects.findAll { subproject ->
 		subproject.pluginManager.hasPlugin('java')
@@ -308,7 +424,7 @@ tasks.sonarqube {
 	}
 }
 
-def fullsyncCoreJar = layout.buildDirectory.file("install/${project.name}-mac/lib/net.sourceforge.fullsync-fullsync-core.jar")
+def fullsyncCoreJar = layout.buildDirectory.file("install/${project.name}-mac/${fullsyncCoreJarPath}")
 
 tasks.register('run', JavaExec) {
 	dependsOn installMacDist
@@ -324,18 +440,6 @@ tasks.register('debug', JavaExec) {
 	dependsOn installLinuxDist
 	mainClass = '-jar'
 	args fullsyncCoreJar.get().asFile.path, "-v"
-	debug = true
-	enableAssertions = true
-	systemProperties = [
-		"org.eclipse.swt.graphics.Resource.reportNonDisposed": true
-	]
-}
-
-tasks.register('debugLauncher', JavaExec) {
-	dependsOn installWindowsDist
-	mainClass = '-jar'
-
-	args layout.buildDirectory.file("install/${project.name}-windows/lib/net.sourceforge.fullsync-fullsync-launcher.jar").get().asFile.path, "-v"
 	debug = true
 	enableAssertions = true
 	systemProperties = [
