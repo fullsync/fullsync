@@ -12,6 +12,16 @@ There is also a [Trello Board](https://trello.com/b/lPhIU2kZ/fullsync) with task
 
 ## FullSync is Looking for Contributors :)
 
+## Building
+
+FullSync is built with Gradle and needs a JDK 21.
+
+- `./gradlew assemble` builds everything, `./gradlew test` runs the tests.
+- `./gradlew installDist` puts the Linux and macOS distributions into `build/install`, `./gradlew assembleDist` packs them into `build/distributions`. They are started with the `fullsync` script and need an installed Java 21 or newer.
+- `./gradlew jpackageZip` builds the Windows distribution with [jpackage](https://docs.oracle.com/en/java/javase/21/jpackage/): an application image in `build/jpackage/image` with `FullSync.exe`, `FullSync-cli.exe` (the same with a console) and its own Java runtime, packed into `build/distributions`. `./gradlew jpackageInstaller` wraps it into an MSI installer in `build/jpackage/installer` and needs the [WiX Toolset 3](https://wixtoolset.org/docs/wix3/).
+
+jpackage can't cross-build: the Windows distribution has to be built on Windows, once on x86_64 and once on aarch64. The Java runtime in it only contains the modules listed in `build/jpackage/modules.txt`, which jdeps works out during the build.
+
 ## License
 
 ```text
