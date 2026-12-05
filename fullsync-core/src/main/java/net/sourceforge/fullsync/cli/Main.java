@@ -314,10 +314,12 @@ public class Main implements Launcher { // NO_UCD
 	public void launchGui(Injector injector) throws Exception {
 		var osName = System.getProperty("os.name").toLowerCase(); //$NON-NLS-1$
 		var os = "unknown"; //$NON-NLS-1$
-		var arch = "x86_64"; //$NON-NLS-1$
-		if (!System.getProperty("os.arch").contains("64")) { //$NON-NLS-1$ //$NON-NLS-2$
+		var osArch = System.getProperty("os.arch"); //$NON-NLS-1$
+		if (!osArch.contains("64")) { //$NON-NLS-1$
 			throw new Exception("32 bit Operating Systems are not supported anymore!");
 		}
+		// SWT opts to call AMD64 "x86_64"
+		var arch = "aarch64".equals(osArch) ? osArch : "x86_64"; //$NON-NLS-1$ //$NON-NLS-2$
 		if (osName.contains("linux")) { //$NON-NLS-1$
 			os = "gtk.linux"; //$NON-NLS-1$
 		}
@@ -326,7 +328,6 @@ public class Main implements Launcher { // NO_UCD
 		}
 		else if (osName.contains("mac")) { //$NON-NLS-1$
 			os = "cocoa.macosx"; //$NON-NLS-1$
-			arch = "aarch64"; //$NON-NLS-1$
 		}
 		List<URL> jars = getJars(os, arch);
 
