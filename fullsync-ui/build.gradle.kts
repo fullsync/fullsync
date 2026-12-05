@@ -44,6 +44,19 @@ dependencies {
 		exclude(group = "org.apache.hadoop")
 	}
 	dist(project(":fullsync-ui"))
+	testImplementation(variantOf(libs.swtbot.finder) { classifier(libs.versions.swtbot.qualifier.get()) })
+	// required by the SWTBot finder (Import-Package), but not declared anywhere Gradle could see it
+	testRuntimeOnly(libs.jface) {
+		exclude(group = "org.eclipse.platform", module = "org.eclipse.swt")
+	}
+	testRuntimeOnly(libs.slf4j.api)
+}
+
+tasks.test {
+	if (System.getProperty("os.name").lowercase().contains("mac")) {
+		// Cocoa only allows the UI on the first thread of the JVM
+		jvmArgs("-XstartOnFirstThread")
+	}
 }
 
 dist.addSWTDependency("linux", "x86_64")
