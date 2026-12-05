@@ -38,10 +38,134 @@ jobs:
           flag-name: ${{ matrix.os }}
           parallel: true
 
-  # "build" is the required status check: it only passes when the build passed on every OS
+  # jpackage can't cross-build: the Windows distribution is built and started on a runner of each architecture
+  package-windows:
+    name: package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - windows-11-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v7
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 21
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew jpackageZip
+      - name: Start the application image
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $image = (Resolve-Path build/jpackage/image/FullSync).Path
+          $work = (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP fullsync)).FullName
+          $env:XDG_CONFIG_HOME = Join-Path $work config
+          function Size($path) { '{0:N1} MiB' -f ((Get-ChildItem $path -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) }
+
+          Write-Host "modules: $(Get-Content build/jpackage/modules.txt)"
+          Get-Content "$image/runtime/release"
+          Write-Host "image: $(Size $image), runtime: $(Size "$image/runtime"), zip: $(Size build/distributions)"
+          Get-Item "$image/*.exe" | ForEach-Object { $_.VersionInfo | Format-List FileName, FileDescription, ProductName, CompanyName, LegalCopyright, FileVersion, ProductVersion }
+
+          $version = & "$image/FullSync-cli.exe" -V
+          Write-Host "FullSync-cli.exe -V: $version (exit code $LASTEXITCODE)"
+          if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^FullSync version ') { throw 'FullSync-cli.exe did not report its version' }
+          if ((Get-Item "$image/FullSync.exe").VersionInfo.ProductVersion -ne ("$version" -replace '^FullSync version ')) { throw 'FullSync.exe does not carry the version of FullSync' }
+
+          $source = New-Item -ItemType Directory -Path (Join-Path $work source)
+          $destination = New-Item -ItemType Directory -Path (Join-Path $work destination)
+          Set-Content (Join-Path $source file.txt) 'FullSync'
+          $profiles = Join-Path $work profiles.xml
+          Set-Content $profiles @"
+          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+          <Profiles version="1.2">
+            <Profile description="" enabled="true" id="5ed254fc-ac55-4a50-a0db-ac9c03f071fc" name="smoke" type="Publish/Update">
+              <RuleSetDescriptor type="simple">
+                <SimpleRuleSet ignorePattern="" patternsType="" syncSubs="true" takePattern="" useFilter="false"/>
+              </RuleSetDescriptor>
+              <Source buffer="" password="" path="$($source.FullName -replace '\\', '/')/" scheme="file" userDirIsRoot="true" username=""/>
+              <Destination buffer="" password="" path="$($destination.FullName -replace '\\', '/')/" scheme="file" userDirIsRoot="true" username=""/>
+            </Profile>
+          </Profiles>
+          "@
+          & "$image/FullSync-cli.exe" -v -P $profiles -r smoke
+          Write-Host "FullSync-cli.exe -r smoke: exit code $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $destination file.txt))) { throw 'FullSync-cli.exe -r did not copy the file' }
+          & "$image/FullSync-cli.exe" -P $profiles -r missing
+          Write-Host "FullSync-cli.exe -r missing: exit code $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 1) { throw 'FullSync-cli.exe -r did not report the missing profile' }
+
+          function Start-FullSync($exe, $arguments, $name) {
+            $process = Start-Process "$image/$exe" -ArgumentList $arguments -PassThru -RedirectStandardOutput "$work/$name-out.txt" -RedirectStandardError "$work/$name-err.txt"
+            $null = $process.Handle # otherwise ExitCode stays empty
+            $process
+          }
+
+          $daemon = Start-FullSync FullSync-cli.exe "-d -v -P `"$profiles`"" daemon
+          try {
+            Start-Sleep -Seconds 15
+            Get-Content "$work/daemon-out.txt", "$work/daemon-err.txt"
+            if ($daemon.HasExited) { throw "FullSync-cli.exe -d exited with code $($daemon.ExitCode) instead of running on" }
+            Write-Host "process $($daemon.ProcessName) keeps running as daemon"
+          }
+          finally {
+            if (-not $daemon.HasExited) { $daemon.Kill($true) }
+          }
+
+          $gui = Start-FullSync FullSync.exe "-v -P `"$profiles`"" gui
+          try {
+            foreach ($second in 1..60) {
+              Start-Sleep -Seconds 1
+              # the window may belong to a child process: the launcher restarts itself when it has to change its environment
+              $window = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -like "$image*" }
+              if ($gui.HasExited -or $window) { break }
+            }
+            Get-Content "$work/gui-out.txt", "$work/gui-err.txt"
+            if ($gui.HasExited) { throw "FullSync.exe exited with code $($gui.ExitCode) instead of showing its window" }
+            if (-not $window) { throw 'FullSync.exe did not show a window within a minute' }
+            Write-Host "process $($window.ProcessName) shows the window '$($window.MainWindowTitle)'"
+            Get-Process | Where-Object { $_.Path -like "$image*" } | Format-Table Id, ProcessName, Path
+            if ($window.ProcessName -ne 'FullSync') { throw 'the process is not named FullSync' }
+
+            # only reported: nothing stops a second instance
+            $second = Start-FullSync FullSync.exe "-v -P `"$profiles`"" second
+            Start-Sleep -Seconds 15
+            Write-Host "a second FullSync.exe $(if ($second.HasExited) { "exited with code $($second.ExitCode)" } else { 'runs next to the first one' })"
+            if (-not $second.HasExited) { $second.Kill($true) }
+          }
+          finally {
+            if (-not $gui.HasExited) { $gui.Kill($true) }
+          }
+          # not the exit code of the last FullSync
+          exit 0
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          ./gradlew jpackageInstaller
+          Get-Item build/jpackage/installer/* | ForEach-Object { '{0}: {1:N1} MiB' -f $_.Name, ($_.Length / 1MB) }
+      - name: Upload the Windows distribution
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: FullSync-${{ matrix.os }}
+          path: |
+            build/distributions/*.zip
+            build/jpackage/installer/*.msi
+            build/jpackage/modules.txt
+          if-no-files-found: warn
+
+  # "build" is the required status check: it only passes when the build passed on every OS and the Windows distribution starts
   build:
     if: always()
-    needs: build-os
+    needs:
+      - build-os
+      - package-windows
     runs-on: ubuntu-latest
     steps:
       - name: Merge the coverage of all OSes
@@ -49,3 +173,4 @@ jobs:
         with:
           parallel-finished: true
       - run: test "${{ needs.build-os.result }}" = success
+      - run: test "${{ needs.package-windows.result }}" = success
