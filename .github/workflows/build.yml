@@ -32,6 +32,34 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew assemble
       - run: ./gradlew spotlessCheck test jacocoRootReport
+      - name: Start the Windows distribution
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./gradlew installWindowsDist
+          $dist = (Resolve-Path build/install/FullSync-windows).Path
+
+          $version = & "$dist/FullSync-cli.exe" -V
+          Write-Host "FullSync-cli.exe -V: $version (exit code $LASTEXITCODE)"
+          if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^FullSync version ') { throw 'FullSync-cli.exe did not report its version' }
+
+          $gui = Start-Process "$dist/FullSync.exe" -ArgumentList '-v' -PassThru -RedirectStandardOutput gui-out.txt -RedirectStandardError gui-err.txt
+          $null = $gui.Handle # otherwise ExitCode stays empty
+          try {
+            foreach ($second in 1..60) {
+              Start-Sleep -Seconds 1
+              $gui.Refresh()
+              if ($gui.HasExited -or $gui.MainWindowHandle -ne 0) { break }
+            }
+            Get-Content gui-out.txt, gui-err.txt
+            if ($gui.HasExited) { throw "FullSync.exe exited with code $($gui.ExitCode) instead of showing its window" }
+            if ($gui.MainWindowHandle -eq 0) { throw 'FullSync.exe did not show a window within a minute' }
+            Write-Host "process $($gui.ProcessName) shows the window '$($gui.MainWindowTitle)'"
+          }
+          finally {
+            if (-not $gui.HasExited) { $gui.Kill() }
+          }
       - name: Coveralls GitHub Action
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
         with:
