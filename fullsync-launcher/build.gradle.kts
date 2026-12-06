@@ -2,7 +2,7 @@ plugins {
 	id("fullsyncbuild.library")
 }
 
-val dist: Configuration by configurations.creating
+val dist = configurations.create("dist")
 
 dependencies {
 	dist(project(":fullsync-launcher"))

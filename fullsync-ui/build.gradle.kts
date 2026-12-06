@@ -28,7 +28,7 @@ fun Configuration.addLocalSWTVersion() {
 	)
 }
 
-val dist by configurations.creating
+val dist = configurations.create("dist")
 dist.extendsFrom(configurations.runtimeClasspath.get())
 
 dependencies {
