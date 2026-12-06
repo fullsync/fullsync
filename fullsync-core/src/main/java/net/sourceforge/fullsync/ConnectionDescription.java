@@ -52,6 +52,7 @@ public class ConnectionDescription {
 	private static final String ATTRIBUTE_USERNAME = "username"; //$NON-NLS-1$
 	private static final String ATTRIBUTE_PASSWORD = "password"; //$NON-NLS-1$
 	private static final String ATTRIBUTE_USER_DIR_IS_ROOT = "userDirIsRoot"; //$NON-NLS-1$
+	private static final String ATTRIBUTE_SERVER_TIME_ZONE = "serverTimeZone"; //$NON-NLS-1$
 	private static final Logger logger = LoggerFactory.getLogger(ConnectionDescription.class);
 	private final String scheme;
 	private final Optional<String> host;
@@ -63,6 +64,7 @@ public class ConnectionDescription {
 	private final Optional<Boolean> publicKeyAuth;
 	private final Optional<String> keyPassphrase;
 	private final boolean userDirIsRoot;
+	private final Optional<String> serverTimeZone;
 
 	public Element serialize(String name, Document doc) {
 		var elem = doc.createElement(name);
@@ -86,6 +88,7 @@ public class ConnectionDescription {
 			elem.appendChild(p);
 		});
 		elem.setAttribute(ATTRIBUTE_USER_DIR_IS_ROOT, Boolean.toString(userDirIsRoot));
+		serverTimeZone.ifPresent(s -> elem.setAttribute(ATTRIBUTE_SERVER_TIME_ZONE, s));
 		return elem;
 	}
 
@@ -125,6 +128,7 @@ public class ConnectionDescription {
 		builder.setUsername(getAttributeOrNull(element, ATTRIBUTE_USERNAME));
 		builder.setPassword(Obfuscator.deobfuscate(getAttributeOrNull(element, ATTRIBUTE_PASSWORD)));
 		builder.setBufferStrategy(getAttributeOrNull(element, ATTRIBUTE_BUFFER_STRATEGY));
+		builder.setServerTimeZone(getAttributeOrNull(element, ATTRIBUTE_SERVER_TIME_ZONE));
 
 		XmlUtils.forEachChildElement(element, param -> {
 			switch (param.getNodeName()) {
@@ -145,7 +149,7 @@ public class ConnectionDescription {
 
 	public ConnectionDescription(String scheme, Optional<String> host, Optional<Integer> port, String path, Optional<String> username,
 		Optional<String> password, Optional<String> bufferStrategy, Optional<Boolean> publicKeyAuthEnabled, Optional<String> keyPassphrase,
-		boolean userDirIsRoot) {
+		boolean userDirIsRoot, Optional<String> serverTimeZone) {
 		Objects.requireNonNull(scheme, "Scheme must be provided"); //$NON-NLS-1$
 		Objects.requireNonNull(path, "Path must be provided"); //$NON-NLS-1$
 		this.scheme = scheme;
@@ -158,6 +162,7 @@ public class ConnectionDescription {
 		this.keyPassphrase = keyPassphrase;
 		this.bufferStrategy = bufferStrategy;
 		this.userDirIsRoot = userDirIsRoot;
+		this.serverTimeZone = serverTimeZone;
 	}
 
 	@Override
@@ -178,12 +183,14 @@ public class ConnectionDescription {
 			&& Objects.equals(password, that.password)
 			&& Objects.equals(bufferStrategy, that.bufferStrategy)
 			&& Objects.equals(publicKeyAuth, that.publicKeyAuth)
-			&& Objects.equals(keyPassphrase, that.keyPassphrase);
+			&& Objects.equals(keyPassphrase, that.keyPassphrase)
+			&& Objects.equals(serverTimeZone, that.serverTimeZone);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(scheme, host, port, path, username, password, bufferStrategy, publicKeyAuth, keyPassphrase, userDirIsRoot);
+		return Objects.hash(scheme, host, port, path, username, password, bufferStrategy, publicKeyAuth, keyPassphrase, userDirIsRoot,
+			serverTimeZone);
 	}
 
 	public String getScheme() {
@@ -224,6 +231,15 @@ public class ConnectionDescription {
 
 	public boolean isUserDirIsRoot() {
 		return userDirIsRoot;
+	}
+
+	/**
+	 * The time zone the server reports modification times in, used when the server can't report them in UTC.
+	 *
+	 * @return the id of the time zone, empty if the server uses the time zone of this computer
+	 */
+	public Optional<String> getServerTimeZone() {
+		return serverTimeZone;
 	}
 
 	public URI getURI() throws URISyntaxException {
@@ -272,6 +288,7 @@ public class ConnectionDescription {
 		private Optional<Boolean> publicKeyAuth = Optional.empty();
 		private Optional<String> keyPassphrase = Optional.empty();
 		private boolean userDirIsRoot = false;
+		private Optional<String> serverTimeZone = Optional.empty();
 
 		public Builder() {
 		}
@@ -287,11 +304,12 @@ public class ConnectionDescription {
 			publicKeyAuth = desc.getPublicKeyAuth();
 			keyPassphrase = desc.getKeyPassphrase();
 			userDirIsRoot = desc.isUserDirIsRoot();
+			serverTimeZone = desc.getServerTimeZone();
 		}
 
 		public ConnectionDescription build() {
 			return new ConnectionDescription(scheme, host, port, path, username, password, bufferStrategy, publicKeyAuth, keyPassphrase,
-				userDirIsRoot);
+				userDirIsRoot, serverTimeZone);
 		}
 
 		public void setScheme(String scheme) {
@@ -332,6 +350,10 @@ public class ConnectionDescription {
 
 		public void setUserDirIsRoot(boolean userDirIsRoot) {
 			this.userDirIsRoot = userDirIsRoot;
+		}
+
+		public void setServerTimeZone(String serverTimeZone) {
+			this.serverTimeZone = Optional.ofNullable(serverTimeZone);
 		}
 	}
 }
