@@ -19,6 +19,9 @@
  */
 package net.sourceforge.fullsync.ui.profiledetails;
 
+import java.util.Arrays;
+import java.util.TimeZone;
+
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
@@ -32,8 +35,10 @@ import net.sourceforge.fullsync.ui.Messages;
 class FtpSpecificComposite extends UserPasswordSpecificComposite {
 	private static final int DEFAULT_FTP_PORT = 21;
 	private static final String FTP_ANONYMOUS_USERNAME = "Anonymous"; //$NON-NLS-1$
+	private static final int SERVER_TIME_ZONE_LOCAL_INDEX = 0;
 	private Combo comboAuthentication;
 	private Button userDirIsRootCheckbox;
+	private Combo comboServerTimeZone;
 
 	@Override
 	public int getDefaultPort() {
@@ -62,6 +67,18 @@ class FtpSpecificComposite extends UserPasswordSpecificComposite {
 		var userDirIsRootCheckboxData = new GridData();
 		userDirIsRootCheckboxData.horizontalSpan = 3;
 		userDirIsRootCheckbox.setLayoutData(userDirIsRootCheckboxData);
+
+		var labelServerTimeZone = new Label(parent, SWT.NONE);
+		labelServerTimeZone.setText(Messages.getString("ProtocolSpecificComposite.FTPServerTimeZone")); //$NON-NLS-1$
+		comboServerTimeZone = new Combo(parent, SWT.READ_ONLY);
+		var comboServerTimeZoneData = new GridData();
+		comboServerTimeZoneData.horizontalSpan = 2;
+		comboServerTimeZoneData.horizontalAlignment = SWT.FILL;
+		comboServerTimeZone.setLayoutData(comboServerTimeZoneData);
+		comboServerTimeZone.setToolTipText(Messages.getString("ProtocolSpecificComposite.FTPServerTimeZoneToolTip")); //$NON-NLS-1$
+		comboServerTimeZone.add(Messages.getString("ProtocolSpecificComposite.FTPServerTimeZoneLocal")); //$NON-NLS-1$
+		Arrays.stream(TimeZone.getAvailableIDs()).sorted().forEach(comboServerTimeZone::add);
+		comboServerTimeZone.select(SERVER_TIME_ZONE_LOCAL_INDEX);
 	}
 
 	@Override
@@ -83,6 +100,16 @@ class FtpSpecificComposite extends UserPasswordSpecificComposite {
 		}
 		setUserPasswordEnabled(comboAuthentication.getSelectionIndex() == 1);
 		userDirIsRootCheckbox.setSelection(connection.isUserDirIsRoot());
+		comboServerTimeZone.select(connection.getServerTimeZone().map(this::indexOfServerTimeZone).orElse(SERVER_TIME_ZONE_LOCAL_INDEX));
+	}
+
+	private int indexOfServerTimeZone(String zone) {
+		var firstZoneIndex = SERVER_TIME_ZONE_LOCAL_INDEX + 1;
+		if (comboServerTimeZone.indexOf(zone, firstZoneIndex) < 0) {
+			// keep a time zone this Java version doesn't list
+			comboServerTimeZone.add(zone);
+		}
+		return comboServerTimeZone.indexOf(zone, firstZoneIndex);
 	}
 
 	@Override
@@ -93,6 +120,9 @@ class FtpSpecificComposite extends UserPasswordSpecificComposite {
 			builder.setPassword(""); //$NON-NLS-1$
 		}
 		builder.setUserDirIsRoot(userDirIsRootCheckbox.getSelection());
+		var serverTimeZoneIndex = comboServerTimeZone.getSelectionIndex();
+		var hasServerTimeZone = serverTimeZoneIndex > SERVER_TIME_ZONE_LOCAL_INDEX;
+		builder.setServerTimeZone(hasServerTimeZone ? comboServerTimeZone.getItem(serverTimeZoneIndex) : null);
 		return builder;
 	}
 
@@ -101,5 +131,6 @@ class FtpSpecificComposite extends UserPasswordSpecificComposite {
 		super.reset(scheme);
 		comboAuthentication.select(0);
 		userDirIsRootCheckbox.setSelection(false);
+		comboServerTimeZone.select(SERVER_TIME_ZONE_LOCAL_INDEX);
 	}
 }

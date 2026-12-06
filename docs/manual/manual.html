@@ -112,7 +112,14 @@ at the AUTHORS file in the root of this project.
 				<dd>
 					Access a remote server using ftp. Uses username and
 					password to authenticate.<br />
-					This is typicallly used for accessing Websites.
+					This is typicallly used for accessing Websites.<br />
+					FullSync asks the server for the modification time of every
+					file in UTC. Servers that don't support this ( the MDTM
+					command ) only report times in their own time zone and
+					exact to the minute, or only to the day for files older
+					than about six months. For such a server select its time
+					zone as "Server Time Zone", otherwise the time zone of
+					your computer is assumed.
 				</dd>
 				<dt>sftp</dt>
 				<dd>
