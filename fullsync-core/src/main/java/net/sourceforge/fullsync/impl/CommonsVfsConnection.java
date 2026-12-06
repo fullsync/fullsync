@@ -125,18 +125,17 @@ public class CommonsVfsConnection implements FileSystemConnection {
 	@Override
 	public final boolean writeFileAttributes(final FSFile file) throws IOException {
 		var obj = resolve(file);
-		var content = obj.getContent();
-		boolean setLastModified;
-		if (obj.isFolder()) {
-			setLastModified = canSetLastModifiedFolder;
-		}
-		else {
-			setLastModified = canSetLastModifiedFile;
-		}
-		if (setLastModified) {
-			content.setLastModifiedTime(file.getLastModified());
-		}
+		setLastModifiedTime(obj, file.getLastModified());
 		return true;
+	}
+
+	/**
+	 * Sets the modification time if the provider declares that it can, override for providers that can do it in another way.
+	 */
+	protected void setLastModifiedTime(final FileObject obj, final long lastModified) throws IOException {
+		if (obj.isFolder() ? canSetLastModifiedFolder : canSetLastModifiedFile) {
+			obj.getContent().setLastModifiedTime(lastModified);
+		}
 	}
 
 	@Override
