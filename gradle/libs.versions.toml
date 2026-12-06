@@ -12,6 +12,11 @@ hamcrest = "3.0"
 mockito = "5.25.0"
 testcontainers = "2.0.5"
 spotless = "8.12.0"
+# Windows launcher, https://github.com/fourlastor-alexandria/roast/releases
+roast = "1.8.0"
+# JDK the Java runtime of the Windows distribution is linked from, https://adoptium.net/temurin/releases/?os=windows&version=21
+# its major version has to match the Java toolchain of the build
+temurin-windows = "21.0.13.1+2"
 
 [libraries]
 commons-cli = { module = "commons-cli:commons-cli", version.ref = "commons-cli" }

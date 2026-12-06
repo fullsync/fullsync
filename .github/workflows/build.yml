@@ -32,6 +32,47 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew assemble
       - run: ./gradlew spotlessCheck test jacocoRootReport
+      - name: Start the Windows distribution
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./gradlew installWindowsDist
+          $dist = (Resolve-Path build/install/FullSync-windows).Path
+
+          $version = & "$dist/FullSync-cli.exe" -V
+          Write-Host "FullSync-cli.exe -V: $version (exit code $LASTEXITCODE)"
+          if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^FullSync version ') { throw 'FullSync-cli.exe did not report its version' }
+
+          Add-Type -Namespace Win32 -Name Resources -MemberDefinition @'
+          [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibraryEx(string file, IntPtr reserved, uint flags);
+          [DllImport("kernel32.dll")] public static extern IntPtr FindResource(IntPtr module, IntPtr name, IntPtr type);
+          '@
+          foreach ($exe in Get-ChildItem $dist -Filter *.exe) {
+            $info = $exe.VersionInfo
+            Write-Host "$($exe.Name): '$($info.FileDescription)' $($info.ProductVersion), $($info.LegalCopyright)"
+            if ("FullSync version $($info.ProductVersion)" -ne "$version") { throw "$($exe.Name) does not carry the version of FullSync" }
+            $module = [Win32.Resources]::LoadLibraryEx($exe.FullName, [IntPtr]::Zero, 2) # as a data file
+            $groupIcon = [Win32.Resources]::FindResource($module, [IntPtr]1, [IntPtr]14)
+            if ($groupIcon -eq [IntPtr]::Zero) { throw "$($exe.Name) has no icon" }
+          }
+
+          $gui = Start-Process "$dist/FullSync.exe" -ArgumentList '-v' -PassThru -RedirectStandardOutput gui-out.txt -RedirectStandardError gui-err.txt
+          $null = $gui.Handle # otherwise ExitCode stays empty
+          try {
+            foreach ($second in 1..60) {
+              Start-Sleep -Seconds 1
+              $gui.Refresh()
+              if ($gui.HasExited -or $gui.MainWindowHandle -ne 0) { break }
+            }
+            Get-Content gui-out.txt, gui-err.txt
+            if ($gui.HasExited) { throw "FullSync.exe exited with code $($gui.ExitCode) instead of showing its window" }
+            if ($gui.MainWindowHandle -eq 0) { throw 'FullSync.exe did not show a window within a minute' }
+            Write-Host "process $($gui.ProcessName) shows the window '$($gui.MainWindowTitle)'"
+          }
+          finally {
+            if (-not $gui.HasExited) { $gui.Kill() }
+          }
       - name: Coveralls GitHub Action
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
         with:
