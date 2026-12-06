@@ -2,7 +2,7 @@ import org.apache.tools.ant.filters.FixCrLfFilter
 
 plugins {
 	id "distribution"
-	alias(libs.plugins.offlineDependencies)
+	id "fullsyncbuild.offline-repository"
 	alias(libs.plugins.versions)
 	alias(libs.plugins.spotless)
 	alias(libs.plugins.sonarqube)
@@ -343,6 +343,4 @@ dependencyUpdates {
 	}
 }
 
-if (!System.env.'FULLSYNC_OFFLINE_BUILD') {
-	apply from: './offline-build.gradle'
-}
+apply from: './offline-build.gradle'

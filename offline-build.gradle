@@ -1,18 +1,3 @@
-allprojects {
-	apply plugin: 'io.pry.gradle.offline_dependencies'
-	offlineDependencies {
-		repositories {
-			mavenCentral()
-			gradlePluginPortal()
-		}
-		includeSources = false
-		includeJavadocs = false
-		includePoms = true
-		includeIvyXmls = false
-		includeBuildscriptDependencies = true
-	}
-}
-
 tasks.register('copyLocalGradleWrapper', Copy) {
 	description = 'Copy the currently referenced Gradle version from the Gradle home for offline usage to save bandwidth'
 	def gradleName = "gradle-${tasks.wrapper.gradleVersion}-" + "${tasks.wrapper.distributionType}".toLowerCase()
@@ -50,20 +35,14 @@ tasks.register('createGitArchive', Exec) {
 
 tasks.register('createOfflineRepositoryArchive', Tar) {
 	description = 'Create an archive of the offline repository for use in https://build.opensuse.org/'
-	dependsOn updateOfflineRepository
-	archiveFileName = "offline-repository.tar.gz"
-	into("offline-repository") {
-		from "offline-repository"
-		include "**/*"
+	def repository = tasks.named('updateOfflineRepository').flatMap { it.repository }
+	def repositoryName = providers.gradleProperty('offlineRepositoryRoot').map { file(it).name }
+	archiveFileName = repositoryName.map { "${it}.tar.gz" }
+	into(repositoryName) {
+		from repository
 	}
 	destinationDirectory = layout.buildDirectory
 	compression = Compression.GZIP
-}
-
-gradle.projectsEvaluated {
-	subprojects {
-		rootProject.tasks.createOfflineRepositoryArchive.dependsOn it.tasks.getByName("updateOfflineRepository")
-	}
 }
 
 tasks.register('prepareObsBuild', DefaultTask) {
