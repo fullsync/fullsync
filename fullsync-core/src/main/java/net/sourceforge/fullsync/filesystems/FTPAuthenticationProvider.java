@@ -36,7 +36,9 @@ class FTPAuthenticationProvider implements FileSystemAuthProvider {
 		var cfg = FtpFileSystemConfigBuilder.getInstance();
 		cfg.setPassiveMode(options, true);
 		cfg.setUserDirIsRoot(options, description.isUserDirIsRoot());
-		cfg.setServerTimeZoneId(options, "Europe/Vienna");
+		// UTC and exact to the second, directory listings only have local times of the server
+		cfg.setMdtmLastModifiedTime(options, true);
+		description.getServerTimeZone().ifPresent(zone -> cfg.setEntryParserFactory(options, new ServerTimeZoneParserFactory(zone)));
 		DefaultFileSystemConfigBuilder.getInstance().setUserAuthenticator(options, auth);
 	}
 }
