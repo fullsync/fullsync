@@ -38,10 +38,11 @@ tasks.jar {
 		attributes(
 			"Main-Class" to "net.sourceforge.fullsync.cli.Main",
 			"Class-Path" to providers.provider {
-				val resolvedRuntime = configurations.runtimeClasspath.get().resolvedConfiguration
-				val jarFiles = resolvedRuntime.resolvedArtifacts.map { a ->
+				val runtimeClasspath = configurations.runtimeClasspath.get()
+				val resolvedArtifacts = runtimeClasspath.resolvedConfiguration.resolvedArtifacts
+				val jarFiles = resolvedArtifacts.map { a ->
 					a.mapArtifactToFilename()
-				} + (resolvedRuntime.files - resolvedRuntime.resolvedArtifacts.map { // files in lib
+				} + (runtimeClasspath.files - resolvedArtifacts.map { // files in lib
 					it.file
 				}.toSet()).map {
 					it.name

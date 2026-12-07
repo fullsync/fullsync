@@ -34,19 +34,21 @@ subprojects {
 }
 
 configurations {
+	buildUtils
 	dist
-}
-
-gradle.projectsEvaluated {
-	def deps = rootProject.dependencies
-	subprojects.grep { it.configurations.findByName 'dist' }.each {
-		def dep = deps.project path: it.path, configuration: "dist"
-		deps.add 'dist', dep
+	windowsDist {
+		extendsFrom dist
 	}
 }
 
+dependencies {
+	buildUtils project(':fullsync-build-utils')
+	dist project(path: ':fullsync-ui', configuration: 'dist')
+	windowsDist project(path: ':fullsync-launcher', configuration: 'dist')
+}
+
 tasks.register('renderChangeLog', JavaExec) {
-	dependsOn ':fullsync-build-utils:jar'
+	classpath = configurations.buildUtils
 	mainClass = 'net.sourceforge.fullsync.build.tools.ChangeLogGenerator'
 	def versionsDir = layout.projectDirectory.dir("versions")
 	def changelogFile = layout.buildDirectory.file("ChangeLog.txt")
@@ -190,20 +192,6 @@ tasks.withType(Tar).configureEach {
 	compression = Compression.GZIP
 }
 
-[':fullsync-ui:jar', ':fullsync-logger:jar', ':fullsync-core:jar', ':fullsync-assets:jar'].each { taskName ->
-	installLinuxDist.dependsOn taskName
-	linuxDistTar.dependsOn taskName
-
-	installMacDist.dependsOn taskName
-	macDistTar.dependsOn taskName
-
-	installWindowsDist.dependsOn taskName
-	windowsDistZip.dependsOn taskName
-}
-
-installWindowsDist.dependsOn ':fullsync-launcher:jar'
-windowsDistZip.dependsOn ':fullsync-launcher:jar'
-
 assembleDist {
 	dependsOn assembleLinuxDist
 	dependsOn assembleMacDist
@@ -223,45 +211,29 @@ static def mapArtifactToFilename(a) {
 	return "${group}-${a.name}${classifier}.${a.extension}"
 }
 
-gradle.projectsEvaluated {
-	def buildUltils = project(':fullsync-build-utils')
-	renderChangeLog.classpath = buildUltils.configurations.runtimeClasspath + buildUltils.jar.outputs.files
-
-	def ui = project(':fullsync-ui')
-	def resolvedUiDist = ui.configurations.dist.resolvedConfiguration
-	def commonContents = copySpec {}
-	resolvedUiDist.resolvedArtifacts.each { a ->
-		commonContents.with copySpec {
-			def f = a.file
-			into('lib') {
-				from(f.path) {
-					rename(f.name, mapArtifactToFilename(a))
-				}
-			}
+// the libraries of a dist configuration, module artifacts renamed to include their group
+def libCopySpec(Configuration distConfiguration) {
+	def fileNames = {
+		distConfiguration.resolvedConfiguration.resolvedArtifacts.collectEntries { a ->
+			[(a.file): mapArtifactToFilename(a)]
 		}
-	}
-	commonContents.with copySpec {
+	}.memoize()
+	return copySpec {
 		into('lib') {
-			from resolvedUiDist.files - resolvedUiDist.resolvedArtifacts*.file
-		}
-	}
-	distributions.linux.contents.with commonContents
-	distributions.mac.contents.with commonContents
-	distributions.windows.contents.with commonContents
-
-	def launcher = project(':fullsync-launcher')
-	def resolvedLauncherDist = launcher.configurations.dist.resolvedConfiguration
-	resolvedLauncherDist.resolvedArtifacts.each { a ->
-		distributions.windows.contents.with copySpec {
-			def f = a.file
-			into('lib') {
-				from(f.path) {
-					rename(f.name, mapArtifactToFilename(a))
-				}
+			from distConfiguration
+			eachFile { FileCopyDetails file ->
+				file.name = fileNames()[file.file] ?: file.name
 			}
 		}
 	}
+}
 
+def commonContents = libCopySpec(configurations.dist)
+distributions.linux.contents.with commonContents
+distributions.mac.contents.with commonContents
+distributions.windows.contents.with libCopySpec(configurations.windowsDist)
+
+gradle.projectsEvaluated {
 	subprojects.findAll { subproject ->
 		subproject.pluginManager.hasPlugin('java')
 	}.each { subproject ->
@@ -270,7 +242,7 @@ gradle.projectsEvaluated {
 		if (subproject.file('src/test/java').exists()) {
 			jacocoRootReport.executionData.from(subproject.jacocoTestReport.executionData)
 		}
-		testReport.reportOn subproject.test
+		testReport.testResults.from(subproject.test.binaryResultsDirectory)
 	}
 	task test {
 		dependsOn ':spotlessCheck'

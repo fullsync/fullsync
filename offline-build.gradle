@@ -56,7 +56,7 @@ tasks.register('createOfflineRepositoryArchive', Tar) {
 		from "offline-repository"
 		include "**/*"
 	}
-	destinationDirectory = project.buildDir
+	destinationDirectory = layout.buildDirectory
 	compression = Compression.GZIP
 }
 
