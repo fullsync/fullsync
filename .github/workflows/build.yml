@@ -31,7 +31,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew assemble
-      - run: ./gradlew spotlessCheck test jacocoRootReport
+      # the UI tests need a display
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} ./gradlew spotlessCheck test jacocoRootReport
       - name: Coveralls GitHub Action
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
         with:
