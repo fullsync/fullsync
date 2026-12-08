@@ -8,6 +8,7 @@ plugins {
 	alias(libs.plugins.sonarqube)
 	alias(libs.plugins.spotbugs)
 	id("jacoco")
+	id("fullsyncbuild.toolchain")
 }
 
 dependencies {
@@ -45,6 +46,10 @@ dependencies {
 	buildUtils project(':fullsync-build-utils')
 	dist project(path: ':fullsync-ui', configuration: 'dist')
 	windowsDist project(path: ':fullsync-launcher', configuration: 'dist')
+}
+
+tasks.named('updateDaemonJvm') {
+	toolchainDownloadUrls = [:]
 }
 
 tasks.register('renderChangeLog', JavaExec) {
