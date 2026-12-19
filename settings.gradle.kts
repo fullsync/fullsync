@@ -16,6 +16,21 @@ dependencyResolutionManagement {
 			url = uri("offline-repository")
 		}
 		mavenCentral()
+		// SWTBot is only published as an Eclipse p2 site, which Gradle can not resolve natively.
+		// The bundle qualifier (build timestamp) is passed as the classifier.
+		ivy {
+			name = "swtbot"
+			url = uri("https://download.eclipse.org/technology/swtbot/releases")
+			patternLayout {
+				artifact("[revision]/plugins/[module]_[revision].[classifier].[ext]")
+			}
+			metadataSources {
+				artifact()
+			}
+			content {
+				includeGroup("org.eclipse.swtbot")
+			}
+		}
 	}
 }
 

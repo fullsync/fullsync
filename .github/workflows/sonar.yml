@@ -37,7 +37,8 @@ jobs:
       - name: Run Sonar scan
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        # the GUI tests need a display, which the runner does not have
         run: >-
-          ./gradlew assemble test jacocoRootReport sonar
+          xvfb-run --auto-servernum ./gradlew assemble test jacocoRootReport sonar
           -Dsonar.projectKey=${{ github.repository_owner }}_${{ github.event.repository.name }}
           -Dsonar.organization=${{ github.repository_owner }}
