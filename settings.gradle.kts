@@ -2,9 +2,6 @@ pluginManagement {
 	includeBuild("build-logic")
 	// TODO: move this to the build-logic project?
 	repositories {
-		maven {
-			url = uri("offline-repository")
-		}
 		mavenCentral()
 		gradlePluginPortal()
 	}
@@ -12,9 +9,6 @@ pluginManagement {
 
 dependencyResolutionManagement {
 	repositories {
-		maven {
-			url = uri("offline-repository")
-		}
 		mavenCentral()
 	}
 }
