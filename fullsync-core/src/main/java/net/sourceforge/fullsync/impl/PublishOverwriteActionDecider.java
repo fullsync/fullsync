@@ -98,8 +98,7 @@ public class PublishOverwriteActionDecider implements ActionDecider {
 						"cant update, dir here file there error occured"));
 				}
 				break;
-			case FILE_CHANGE_DESTINATION:
-			case FILE_CHANGE_SOURCE:
+			case FILE_CHANGE_DESTINATION, FILE_CHANGE_SOURCE, FILE_CHANGE_UNKNOWN:
 				if (bsd.getState(dst).equals(State.IN_SYNC)) {
 					actions.add(updateDestination);
 				}
