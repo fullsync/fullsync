@@ -12,6 +12,31 @@ There is also a [Trello Board](https://trello.com/b/lPhIU2kZ/fullsync) with task
 
 ## FullSync is Looking for Contributors :)
 
+## Building
+
+FullSync is built with Gradle and needs a Java 21 JDK:
+
+```sh
+./gradlew build assembleDist
+```
+
+The distributions for Linux, macOS and Windows end up in `build/distributions`.
+
+### Building without network access
+
+```sh
+./gradlew --init-script gradle/offline-repository.init.gradle.kts build assembleDist
+./gradlew --init-script gradle/offline-repository.init.gradle.kts --offline build assembleDist
+```
+
+The first build needs network access: the init script sends every download through a proxy inside the Gradle daemon, which stores the files,
+including the plugins of the build itself, in the Maven repository named by `offlineRepositoryRoot` in `gradle.properties`.
+With `--offline` the same init script makes the build resolve from that repository only.
+
+Files are only added to the repository, delete it to get rid of versions that are no longer used.
+
+The repository does not contain Gradle or the JDK, and of the SWT libraries only those of the distributions and of the machine that created it.
+
 ## License
 
 ```text
