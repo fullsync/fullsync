@@ -19,42 +19,28 @@
  */
 package net.sourceforge.fullsync.impl;
 
-import java.nio.file.Paths;
 import java.util.TimeZone;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.BindMode;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import net.sourceforge.fullsync.ConnectionDescription;
+import net.sourceforge.fullsync.filesystems.FtpServerContainer;
 
 @Testcontainers(disabledWithoutDocker = true)
 public class FTPFilesystemTest extends FilesystemTestBase {
-	private static ImageFromDockerfile image;
-	private GenericContainer ftp;
-
-	@BeforeAll
-	public static void setUpAll() {
-		image = new ImageFromDockerfile().withFileFromPath(".", Paths.get("../containers/pure-ftpd"))
-			.withBuildArg("TIMEZONE", TimeZone.getDefault().getID());
-	}
+	private FtpServerContainer ftp;
 
 	@Override
 	@BeforeEach
 	public void setUpEach() throws Exception {
 		super.setUpEach();
-		ftp = new GenericContainer(image).withFileSystemBind(testingDst.getAbsolutePath(), "/home/SampleUser", BindMode.READ_WRITE)
-			.withEnv("FTP_USER_NAME", "SampleUser")
-			.withEnv("FTP_USER_PASS", "Sample")
-			.withEnv("FTP_USER_HOME", "/home/SampleUser")
-			// .withEnv("PUBLICHOST", InetAddress.getLocalHost().getHostName())
-			.withNetworkMode("host");
+		ftp = new FtpServerContainer(TimeZone.getDefault().getID()).withFileSystemBind(testingDst.getAbsolutePath(),
+			FtpServerContainer.USER_HOME, BindMode.READ_WRITE);
 		ftp.start();
 	}
 
@@ -67,20 +53,11 @@ public class FTPFilesystemTest extends FilesystemTestBase {
 
 	@Override
 	protected ConnectionDescription getDestinationConnectionDescription() {
-		ConnectionDescription.Builder dstBuilder = new ConnectionDescription.Builder();
-		dstBuilder.setScheme("ftp");
-		dstBuilder.setBufferStrategy("");
-		dstBuilder.setHost("127.0.0.1");
-		dstBuilder.setPort(21);
-		dstBuilder.setPath("/");
-		dstBuilder.setUsername("SampleUser");
-		dstBuilder.setPassword("Sample");
-		return dstBuilder.build();
+		return ftp.getConnectionDescription().build();
 	}
 
 	@Override
 	@Test
-	@Disabled("Docker problems om Mac / GitHub")
 	public void testPublishUpdateNewFile() throws Exception {
 		super.testPublishUpdateNewFile();
 	}
@@ -94,14 +71,12 @@ public class FTPFilesystemTest extends FilesystemTestBase {
 
 	@Override
 	@Test
-	@Disabled("Docker problems om Mac / GitHub")
 	public void testPublishUpdateIgnoresExistingFile() throws Exception {
 		super.testPublishUpdateIgnoresExistingFile();
 	}
 
 	@Override
 	@Test
-	@Disabled("Docker problems om Mac / GitHub")
 	public void testPublishUpdateUpdatesModifiedFile() throws Exception {
 		super.testPublishUpdateUpdatesModifiedFile();
 	}

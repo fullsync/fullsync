@@ -9,6 +9,7 @@
 	<li>Profiles are saved in a new format that older versions of FullSync can't read. Keep a copy of your profiles.xml if you might want to go back to 0.10.4.</li>
 	<li>FTP profiles created with older versions: the path is now relative to the directory the server puts you in after login instead of the top most directory of the server. Please check the path of your FTP profiles after updating.</li>
 	<li>FTP and SFTP: added the option "Restrict to the default directory." to choose if the path starts at the directory the server puts you in after login.</li>
+	<li>FTP: modification times are now correct for servers in another time zone and exact to the second, as long as the server supports the MDTM command. For other servers the new option "Server Time Zone" tells FullSync the time zone of the server; older versions always assumed the time zone of your computer.</li>
 	<li>File filters: a file age given in days now really means days. Older versions treated one day as two and a half days, so rules using days match different files than before.</li>
 	<li>File filters: invalid regular expressions are reported instead of being ignored, thanks to <a href="https://github.com/zdatze">Katharina Brunnmayr</a> ( <a href="https://github.com/fullsync/fullsync/commit/1036738db836720dd6d97f1be5e9c71b694a17ab">https://github.com/fullsync/fullsync/commit/1036738db836720dd6d97f1be5e9c71b694a17ab</a> ).</li>
 	<li>File filters: invalid numbers for file age and file size are reported while typing.</li>

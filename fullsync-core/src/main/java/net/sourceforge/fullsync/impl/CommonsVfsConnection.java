@@ -83,13 +83,16 @@ public class CommonsVfsConnection implements FileSystemConnection {
 		return base.resolveFile(String.join("/", names), NameScope.DESCENDENT_OR_SELF); //$NON-NLS-1$
 	}
 
+	protected long getLastModified(final FileObject file) throws org.apache.commons.vfs2.FileSystemException {
+		return file.getContent().getLastModifiedTime();
+	}
+
 	private FSFile buildNode(final FSFile parent, final FileObject file) throws org.apache.commons.vfs2.FileSystemException {
 		var name = file.getName().getBaseName();
 		FSFile n = new FileImpl(this, name, parent, file.isFolder(), true);
 		if (!file.isFolder()) {
-			var content = file.getContent();
-			n.setLastModified(content.getLastModifiedTime());
-			n.setSize(content.getSize());
+			n.setLastModified(getLastModified(file));
+			n.setSize(file.getContent().getSize());
 		}
 		return n;
 	}
