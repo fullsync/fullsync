@@ -44,6 +44,16 @@ dependencies {
 		exclude(group = "org.apache.hadoop")
 	}
 	dist(project(":fullsync-ui"))
+	testImplementation(libs.mockito.core)
+}
+
+val isMac = System.getProperty("os.name").lowercase().contains("mac")
+
+tasks.withType<Test>().configureEach {
+	if (isMac) {
+		// SWT on macOS only works on the first thread
+		jvmArgs("-XstartOnFirstThread")
+	}
 }
 
 dist.addSWTDependency("linux", "x86_64")

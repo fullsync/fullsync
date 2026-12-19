@@ -85,7 +85,9 @@ public abstract class WizardDialog { // NO_UCD (use default)
 			final var display = dialogShell.getDisplay();
 			dialogShell.addListener(SWT.Close, e -> {
 				if (!closing) {
-					e.doit = !checkAndCancel();
+					// never close directly: checkAndCancel schedules the close itself if the page allows it
+					e.doit = false;
+					checkAndCancel();
 				}
 				else {
 					display.asyncExec(dialogShell::dispose);
