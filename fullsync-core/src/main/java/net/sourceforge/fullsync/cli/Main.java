@@ -100,8 +100,29 @@ public class Main implements Launcher { // NO_UCD
 			.hasArg(false)
 			.build();
 		options.addOption(daemon);
+		options.addOption(removedOption("p", "remoteport", "port")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		options.addOption(removedOption("a", "password", "passwd")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 		// + interactive mode
 		return options;
+	}
+
+	private static Option removedOption(String name, String longName, String argName) {
+		return Option.builder(name)
+			.longOpt(longName)
+			.desc("ignored, the remote interface was removed")
+			.optionalArg(true)
+			.argName(argName)
+			.deprecated()
+			.get();
+	}
+
+	static void warnAboutRemovedOptions(CommandLine line, PrintStream out) {
+		for (var option : line.getOptions()) {
+			if (option.isDeprecated()) {
+				out.printf("Warning: the option -%s / --%s is not supported anymore and is ignored.%n", option.getOpt(),
+					option.getLongOpt());
+			}
+		}
 	}
 
 	static CommandLine parseCommandLine(String... args) throws ParseException {
@@ -160,6 +181,7 @@ public class Main implements Launcher { // NO_UCD
 			printHelp();
 			System.exit(1);
 		}
+		warnAboutRemovedOptions(line, System.err);
 
 		if (line.hasOption('V')) {
 			System.out.printf("FullSync version %s%n", Util.getFullSyncVersion()); //$NON-NLS-1$

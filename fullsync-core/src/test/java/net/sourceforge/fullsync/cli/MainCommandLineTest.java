@@ -21,7 +21,10 @@ package net.sourceforge.fullsync.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.StringJoiner;
 
 import org.apache.commons.cli.MissingArgumentException;
@@ -236,12 +239,35 @@ public class MainCommandLineTest {
 	}
 
 	@Test
-	public void optionsOfTheRemovedRemoteInterface() {
-		assertUnrecognized("-p");
-		assertUnrecognized("-p", "10000");
-		assertUnrecognized("--remoteport=10000");
-		assertUnrecognized("-a", "secret");
-		assertUnrecognized("--password", "secret");
+	public void optionsOfTheRemovedRemoteInterfaceAreAccepted() throws ParseException {
+		assertEquals("", parse("-p"));
+		assertEquals("", parse("-p", "10000"));
+		assertEquals("", parse("-p10000"));
+		assertEquals("", parse("--remoteport"));
+		assertEquals("", parse("--remoteport=10000"));
+		assertEquals("", parse("-a", "secret"));
+		assertEquals("", parse("--password=secret"));
+		assertEquals("-d", parse("-p", "10000", "-a", "secret", "-d"));
+		assertEquals("-d", parse("-p", "-d"));
+		assertEquals("-d", parse("-dp"));
+		assertEquals("-r=name", parse("-p", "-r", "name"));
+	}
+
+	@Test
+	public void optionsOfTheRemovedRemoteInterfaceCauseWarning() throws ParseException {
+		var output = new ByteArrayOutputStream();
+		Main.warnAboutRemovedOptions(Main.parseCommandLine("-d", "-p", "10000", "--password=secret"), new PrintStream(output));
+		var lines = output.toString().lines().toList();
+		assertEquals(2, lines.size());
+		assertTrue(lines.get(0).contains("-p / --remoteport"));
+		assertTrue(lines.get(1).contains("-a / --password"));
+	}
+
+	@Test
+	public void supportedOptionsCauseNoWarning() throws ParseException {
+		var output = new ByteArrayOutputStream();
+		Main.warnAboutRemovedOptions(Main.parseCommandLine("-d", "-v", "-r", "name"), new PrintStream(output));
+		assertEquals("", output.toString());
 	}
 
 	@Test
@@ -282,8 +308,6 @@ public class MainCommandLineTest {
 		assertEquals("-r=--name", parse("-r", "--name"));
 		assertEquals("-r=-1", parse("-r", "-1"));
 		assertEquals("-r=-x", parse("-r", "-x"));
-		assertEquals("-r=-audio", parse("-r", "-audio"));
-		assertEquals("-r=-photos", parse("--run", "-photos"));
 	}
 
 	@Test
@@ -291,8 +315,11 @@ public class MainCommandLineTest {
 		assertMissingArgument("-r", "-vacation");
 		assertMissingArgument("-r", "-daily");
 		assertMissingArgument("-r", "-run");
+		assertMissingArgument("-r", "-audio");
+		assertMissingArgument("--run", "-photos");
 		assertEquals("-r=-vacation", parse("--run=-vacation"));
 		assertEquals("-r=-vacation", parse("-r-vacation"));
+		assertEquals("-r=-photos", parse("--run=-photos"));
 		assertEquals("-r=-v", parse("--run=-v"));
 		assertEquals("-r=--verbose", parse("--run=--verbose"));
 	}
