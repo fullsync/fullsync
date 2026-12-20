@@ -325,19 +325,20 @@ public class MainCommandLineTest {
 	}
 
 	@Test
-	public void quotesAreOnlyStrippedFromSeparateValueWhenBalanced() throws ParseException {
+	public void balancedQuotesAreStripped() throws ParseException {
 		assertEquals("-r=my profile", parse("-r", "\"my profile\""));
+		assertEquals("-r=my profile", parse("--run=\"my profile\""));
+		assertEquals("-r=name", parse("-r\"name\""));
+		assertEquals("-P=file.xml", parse("--profiles-file=\"file.xml\""));
 		assertEquals("-r=", parse("-r", "\"\""));
+	}
+
+	@Test
+	public void otherQuotesAreKept() throws ParseException {
 		assertEquals("-r=\"name", parse("-r", "\"name"));
 		assertEquals("-r=name\"", parse("-r", "name\""));
 		assertEquals("-r=a\"b\"c", parse("-r", "a\"b\"c"));
 		assertEquals("-r='name'", parse("-r", "'name'"));
-	}
-
-	@Test
-	public void quotesAreKeptInAttachedValue() throws ParseException {
-		assertEquals("-r=\"my profile\"", parse("--run=\"my profile\""));
-		assertEquals("-r=\"name\"", parse("-r\"name\""));
 	}
 
 	@Test

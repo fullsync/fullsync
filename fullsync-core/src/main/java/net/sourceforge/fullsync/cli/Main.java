@@ -126,7 +126,7 @@ public class Main implements Launcher { // NO_UCD
 	}
 
 	static CommandLine parseCommandLine(String... args) throws ParseException {
-		var parser = DefaultParser.builder().setAllowPartialMatching(false).get();
+		var parser = DefaultParser.builder().setAllowPartialMatching(false).setStripLeadingAndTrailingQuotes(true).get();
 		return parser.parse(options, args);
 	}
 
