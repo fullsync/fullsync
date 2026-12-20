@@ -54,6 +54,8 @@ public class TwoWaySyncActionDecider implements ActionDecider {
 		"Delete orphan in destination", false);
 	private static final Action deleteSourceOrphan = new Action(ActionType.DELETE, Location.SOURCE, BufferUpdate.SOURCE,
 		"Delete orphan in source", false);
+	private static final Action notDecidable = new Action(ActionType.NOT_DECIDABLE_ERROR, Location.NONE, BufferUpdate.NONE,
+		"Same modification time but different size");
 	private static final Action inSync = new Action(ActionType.NOTHING, Location.NONE, BufferUpdate.NONE, "In Sync");
 	private static final Action ignore = new Action(ActionType.NOTHING, Location.NONE, BufferUpdate.NONE, "Ignore");
 
@@ -89,7 +91,9 @@ public class TwoWaySyncActionDecider implements ActionDecider {
 				break;
 
 			case FILE_CHANGE_UNKNOWN:
-				// TODO a change but we can't tell which file is 'better' (just size changed)
+				actions.add(notDecidable);
+				actions.add(overwriteDestination);
+				actions.add(overwriteSource);
 				break;
 			case IN_SYNC:
 				actions.add(inSync);

@@ -108,6 +108,7 @@ public class ExactCopyActionDecider implements ActionDecider {
 				}
 				break;
 			case FILE_CHANGE_DESTINATION:
+			case FILE_CHANGE_UNKNOWN:
 				actions.add(overwriteDestination);
 				break;
 			case IN_SYNC:

@@ -20,7 +20,6 @@
 package net.sourceforge.fullsync.impl;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import net.sourceforge.fullsync.ActionType;
@@ -73,14 +72,12 @@ public class PublishActionDeciderTest extends ActionDeciderTestUtil {
 		checkAction(task.getCurrentAction(), ActionType.UNEXPECTED_CHANGE_ERROR, Location.DESTINATION, BufferUpdate.NONE);
 	}
 
-	@Disabled
 	@Test
 	public void testSourceBigger() throws Exception {
 		var task = decider.getTask(existingBigTestNode, existingTestNode, stateDecider, bufferedStateDecider);
 		checkAction(task.getCurrentAction(), ActionType.NOT_DECIDABLE_ERROR, Location.NONE, BufferUpdate.NONE);
 	}
 
-	@Disabled
 	@Test
 	public void testDestinationBigger() throws Exception {
 		var task = decider.getTask(existingTestNode, existingBigTestNode, stateDecider, bufferedStateDecider);

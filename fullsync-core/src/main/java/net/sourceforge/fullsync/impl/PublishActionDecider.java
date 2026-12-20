@@ -53,6 +53,8 @@ public class PublishActionDecider implements ActionDecider {
 		BufferUpdate.NONE, "Destination changed");
 	private static final Action unexpectedBothChanged = new Action(ActionType.UNEXPECTED_CHANGE_ERROR, DESTINATION, BufferUpdate.NONE,
 		"Source changed, but changed remotely too");
+	private static final Action notDecidable = new Action(ActionType.NOT_DECIDABLE_ERROR, NONE, BufferUpdate.NONE,
+		"Same modification time but different size");
 	private static final Action inSync = new Action(ActionType.NOTHING, NONE, BufferUpdate.NONE, "In Sync");
 	private static final Action ignore = new Action(ActionType.NOTHING, NONE, BufferUpdate.NONE, "Ignore");
 
@@ -118,6 +120,10 @@ public class PublishActionDecider implements ActionDecider {
 				else {
 					actions.add(unexpectedBothChanged);
 				}
+				actions.add(overwriteDestination);
+				break;
+			case FILE_CHANGE_UNKNOWN:
+				actions.add(notDecidable);
 				actions.add(overwriteDestination);
 				break;
 

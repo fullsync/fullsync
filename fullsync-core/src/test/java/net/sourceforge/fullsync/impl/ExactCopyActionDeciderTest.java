@@ -20,7 +20,6 @@
 package net.sourceforge.fullsync.impl;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import net.sourceforge.fullsync.ActionType;
@@ -73,14 +72,12 @@ public class ExactCopyActionDeciderTest extends ActionDeciderTestUtil {
 		checkAction(task.getCurrentAction(), ActionType.UPDATE, Location.DESTINATION, BufferUpdate.DESTINATION);
 	}
 
-	@Disabled
 	@Test
 	public void testSourceBigger() throws Exception {
 		var task = decider.getTask(existingBigTestNode, existingTestNode, stateDecider, bufferedStateDecider);
 		checkAction(task.getCurrentAction(), ActionType.UPDATE, Location.DESTINATION, BufferUpdate.DESTINATION);
 	}
 
-	@Disabled
 	@Test
 	public void testDestinationBigger() throws Exception {
 		var task = decider.getTask(existingTestNode, existingBigTestNode, stateDecider, bufferedStateDecider);
