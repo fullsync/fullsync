@@ -23,7 +23,6 @@ import java.util.TimeZone;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.BindMode;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -64,7 +63,6 @@ public class FTPFilesystemTest extends FilesystemTestBase {
 
 	@Override
 	@Test
-	@Disabled("FTP in VFS2 won't play nice with 'LIST -something' and there is no way currently to get around this...")
 	public void testPublishUpdateFolderStartingWithDash() throws Exception {
 		super.testPublishUpdateFolderStartingWithDash();
 	}

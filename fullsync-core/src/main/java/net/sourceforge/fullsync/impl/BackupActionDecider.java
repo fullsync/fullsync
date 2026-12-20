@@ -110,6 +110,9 @@ public class BackupActionDecider implements ActionDecider {
 					actions.add(overwriteDestination);
 				}
 				break;
+			case FILE_CHANGE_UNKNOWN:
+				actions.add(overwriteDestination);
+				break;
 			case IN_SYNC:
 				// TODO this check is not neccessary, check rules whether to do or not
 				// if( bsd.getState( dst ).equals( State.NodeInSync, Both ) || bsd.getState( dst ).equals( State.NodeInSync,

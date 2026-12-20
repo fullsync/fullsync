@@ -267,7 +267,7 @@ public abstract class FilesystemTestBase implements FileSystemManager {
 		createNewFileWithContents(testingSrc, "sourceFile2.txt", lm + MILLI_SECONDS_PER_DAY, "this is a test\ncontent2");
 		createNewFileWithContents(testingDst, "sourceFile2.txt", lm, "this is a test\ncontent2");
 
-		expectation.put("sourceFile1.txt", new Action(ActionType.NOTHING, Location.NONE, BufferUpdate.NONE, ""));
+		expectation.put("sourceFile1.txt", new Action(ActionType.NOT_DECIDABLE_ERROR, Location.NONE, BufferUpdate.NONE, ""));
 		expectation.put("sourceFile2.txt", new Action(ActionType.UPDATE, Location.DESTINATION, BufferUpdate.DESTINATION, ""));
 		synchronizer.performActions(taskGenerator.execute(profile, false));
 	}
