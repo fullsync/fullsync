@@ -40,7 +40,6 @@ import java.util.concurrent.TimeUnit;
 import jakarta.inject.Inject;
 
 import org.apache.commons.cli.CommandLine;
-import org.apache.commons.cli.CommandLineParser;
 import org.apache.commons.cli.DefaultParser;
 import org.apache.commons.cli.HelpFormatter;
 import org.apache.commons.cli.Option;
@@ -68,11 +67,12 @@ import net.sourceforge.fullsync.event.ShutdownEvent;
 import net.sourceforge.fullsync.impl.FullSyncModule;
 
 public class Main implements Launcher { // NO_UCD
-	private static final Options options = new Options();
+	private static final Options options = createOptions();
 	@SuppressWarnings("unused")
 	private static DaemonSchedulerListener daemonSchedulerListener;
 
-	private static void initOptions() {
+	private static Options createOptions() {
+		var options = new Options();
 		options.addOption("h", "help", false, "this help"); //$NON-NLS-1$ //$NON-NLS-2$
 		options.addOption("v", "verbose", false, "verbose output to stdout"); //$NON-NLS-1$ //$NON-NLS-2$
 		options.addOption("V", "version", false, "display the version and exit"); //$NON-NLS-1$ //$NON-NLS-2$
@@ -101,6 +101,11 @@ public class Main implements Launcher { // NO_UCD
 			.build();
 		options.addOption(daemon);
 		// + interactive mode
+		return options;
+	}
+
+	static CommandLine parseCommandLine(String... args) throws ParseException {
+		return new DefaultParser().parse(options, args);
 	}
 
 	private static void printHelp() {
@@ -143,13 +148,11 @@ public class Main implements Launcher { // NO_UCD
 	}
 
 	public static void startup(String[] args, Launcher launcher) throws Exception {
-		initOptions();
 		var configDir = getConfigDir();
-		CommandLineParser parser = new DefaultParser();
 		CommandLine line = null;
 
 		try {
-			line = parser.parse(options, args);
+			line = parseCommandLine(args);
 		}
 		catch (ParseException ex) {
 			System.err.println(ex.getMessage());
