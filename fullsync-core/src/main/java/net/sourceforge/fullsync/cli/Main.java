@@ -105,7 +105,8 @@ public class Main implements Launcher { // NO_UCD
 	}
 
 	static CommandLine parseCommandLine(String... args) throws ParseException {
-		return new DefaultParser().parse(options, args);
+		var parser = DefaultParser.builder().setAllowPartialMatching(false).get();
+		return parser.parse(options, args);
 	}
 
 	private static void printHelp() {

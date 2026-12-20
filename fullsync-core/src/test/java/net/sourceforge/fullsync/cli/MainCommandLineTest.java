@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.StringJoiner;
 
-import org.apache.commons.cli.AmbiguousOptionException;
 import org.apache.commons.cli.MissingArgumentException;
 import org.apache.commons.cli.ParseException;
 import org.apache.commons.cli.UnrecognizedOptionException;
@@ -63,10 +62,6 @@ public class MainCommandLineTest {
 
 	private static void assertMissingArgument(String... args) {
 		assertThrows(MissingArgumentException.class, () -> Main.parseCommandLine(args));
-	}
-
-	private static void assertAmbiguous(String... args) {
-		assertThrows(AmbiguousOptionException.class, () -> Main.parseCommandLine(args));
 	}
 
 	@Test
@@ -123,9 +118,9 @@ public class MainCommandLineTest {
 	}
 
 	@Test
-	public void valueAttachedToShortOptionIsReadAsAbbreviatedLongName() throws ParseException {
-		assertEquals("-r=name", parse("-ru", "name"));
-		assertMissingArgument("-ru");
+	public void valueAttachedToShortOptionMayBeStartOfLongName() throws ParseException {
+		assertEquals("-r=u", parse("-ru"));
+		assertEquals("-r=u [name]", parse("-ru", "name"));
 	}
 
 	@Test
@@ -175,32 +170,29 @@ public class MainCommandLineTest {
 	}
 
 	@Test
-	public void abbreviatedLongNames() throws ParseException {
-		assertEquals("-h", parse("--he"));
-		assertEquals("-h", parse("--h"));
-		assertEquals("-v", parse("--verb"));
-		assertEquals("-V", parse("--vers"));
-		assertEquals("-m", parse("--min"));
-		assertEquals("-d", parse("--dae"));
-		assertEquals("-r=name", parse("--ru", "name"));
-		assertEquals("-r=name", parse("--ru=name"));
-		assertEquals("-P=file.xml", parse("--prof", "file.xml"));
-		assertEquals("-P=file.xml", parse("--p=file.xml"));
+	public void abbreviatedLongNamesAreRejected() {
+		assertUnrecognized("--he");
+		assertUnrecognized("--h");
+		assertUnrecognized("--v");
+		assertUnrecognized("--ver");
+		assertUnrecognized("--verb");
+		assertUnrecognized("--vers");
+		assertUnrecognized("--min");
+		assertUnrecognized("--dae");
+		assertUnrecognized("--r", "name");
+		assertUnrecognized("--ru", "name");
+		assertUnrecognized("--ru=name");
+		assertUnrecognized("--prof", "file.xml");
+		assertUnrecognized("--p=file.xml");
 	}
 
 	@Test
-	public void abbreviatedLongNamesWithSingleDash() throws ParseException {
-		assertEquals("-h", parse("-he"));
-		assertEquals("-v", parse("-verb"));
-		assertEquals("-V", parse("-vers"));
-		assertEquals("-m", parse("-mi"));
-	}
-
-	@Test
-	public void ambiguousAbbreviations() {
-		assertAmbiguous("--v");
-		assertAmbiguous("--ver");
-		assertAmbiguous("-ve");
+	public void abbreviatedLongNamesWithSingleDashAreRejected() {
+		assertUnrecognized("-he");
+		assertUnrecognized("-ve");
+		assertUnrecognized("-verb");
+		assertUnrecognized("-vers");
+		assertUnrecognized("-mi");
 	}
 
 	@Test
