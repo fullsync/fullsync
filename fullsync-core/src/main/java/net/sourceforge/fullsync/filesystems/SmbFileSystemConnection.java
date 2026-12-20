@@ -19,16 +19,24 @@
  */
 package net.sourceforge.fullsync.filesystems;
 
+import java.io.IOException;
+
 import jakarta.inject.Inject;
 
+import org.apache.commons.vfs2.FileObject;
+import org.apache.commons.vfs2.UserAuthenticationData;
 import org.apache.commons.vfs2.VFS;
 import org.apache.commons.vfs2.impl.DefaultFileSystemManager;
+import org.apache.commons.vfs2.provider.smb.SmbFileName;
 import org.apache.commons.vfs2.provider.smb.SmbFileProvider;
+import org.apache.commons.vfs2.util.UserAuthenticatorUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.inject.assistedinject.Assisted;
 
+import jcifs.smb.NtlmPasswordAuthentication;
+import jcifs.smb.SmbFile;
 import net.sourceforge.fullsync.ConnectionDescription;
 import net.sourceforge.fullsync.FileSystemException;
 import net.sourceforge.fullsync.impl.CommonsVfsConnection;
@@ -53,5 +61,31 @@ public class SmbFileSystemConnection extends CommonsVfsConnection {
 	public SmbFileSystemConnection(@Assisted ConnectionDescription connectionDescription, @Assisted boolean interactive)
 		throws FileSystemException {
 		super(connectionDescription, new SmbAuthProvider());
+	}
+
+	/**
+	 * The VFS SMB provider can't set modification times, so this is done with jCIFS directly, connecting the same way
+	 * the provider does. jCIFS reuses the session of the provider for equal credentials.
+	 */
+	@Override
+	protected void setLastModifiedTime(final FileObject obj, final long lastModified) throws IOException {
+		var name = (SmbFileName) obj.getName();
+		UserAuthenticationData authData = null;
+		try {
+			authData = UserAuthenticatorUtils.authenticate(obj.getFileSystem().getFileSystemOptions(), SmbFileProvider.AUTHENTICATOR_TYPES);
+			var auth = new NtlmPasswordAuthentication(getAuthData(authData, UserAuthenticationData.DOMAIN, name.getDomain()),
+				getAuthData(authData, UserAuthenticationData.USERNAME, name.getUserName()),
+				getAuthData(authData, UserAuthenticationData.PASSWORD, name.getPassword()));
+			new SmbFile(name.getUriWithoutAuth(), auth).setLastModified(lastModified);
+		}
+		finally {
+			UserAuthenticatorUtils.cleanup(authData);
+		}
+		// the provider caches the attributes
+		obj.refresh();
+	}
+
+	private static String getAuthData(UserAuthenticationData authData, UserAuthenticationData.Type type, String fallback) {
+		return UserAuthenticatorUtils.toString(UserAuthenticatorUtils.getData(authData, type, UserAuthenticatorUtils.toChar(fallback)));
 	}
 }

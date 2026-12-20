@@ -76,7 +76,7 @@ public abstract class FilesystemTestBase implements FileSystemManager {
 
 	private EventBus eventBus;
 	private FullSync fullSync;
-	private TaskGenerator taskGenerator;
+	protected TaskGenerator taskGenerator;
 	protected Synchronizer synchronizer;
 	protected Profile profile;
 	@TempDir

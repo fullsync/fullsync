@@ -38,8 +38,12 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import net.sourceforge.fullsync.Action;
+import net.sourceforge.fullsync.ActionType;
+import net.sourceforge.fullsync.BufferUpdate;
 import net.sourceforge.fullsync.ConnectionDescription;
 import net.sourceforge.fullsync.FSFile;
+import net.sourceforge.fullsync.Location;
 
 @Testcontainers(disabledWithoutDocker = true)
 public class SmbFilesystemTest extends FilesystemTestBase {
@@ -119,7 +123,7 @@ public class SmbFilesystemTest extends FilesystemTestBase {
 			try (var in = existing.getInputStream()) {
 				assertEquals(content, new String(in.readAllBytes(), StandardCharsets.UTF_8));
 			}
-			// only checks that the file is found: the SMB provider can't set the modification time
+			existing.setLastModified(lm - MILLI_SECONDS_PER_DAY);
 			existing.writeFileAttributes();
 			assertTrue(root.getChild(deletedFile).delete(), "delete");
 			assertTrue(root.createChild(newDir, true).makeDirectory(), "makeDirectory");
@@ -127,9 +131,31 @@ public class SmbFilesystemTest extends FilesystemTestBase {
 				out.write(newContent.getBytes(StandardCharsets.UTF_8));
 			}
 		}
+		assertEquals(lm - MILLI_SECONDS_PER_DAY, new File(testingDst, existingFile).lastModified(),
+			"modification time set in " + testingDst);
 		assertFalse(new File(testingDst, deletedFile).exists(), "file deleted in " + testingDst);
 		assertTrue(new File(testingDst, newDir).isDirectory(), "directory created in " + testingDst);
 		assertEquals(newContent, Files.readString(new File(testingDst, newFile).toPath()));
+	}
+
+	@Test
+	public void testSyncedFileKeepsModificationTime() throws Exception {
+		var filename = "sourceFile.txt";
+		var dirname = "sub folder";
+		var lm = getLastModified() - MILLI_SECONDS_PER_DAY;
+		prepareProfile("Publish/Update");
+		createNewFileWithContents(testingSrc, dirname + "/" + filename, lm, "content");
+		var add = new Action(ActionType.ADD, Location.DESTINATION, BufferUpdate.DESTINATION, "");
+		expectation.put(dirname, add);
+		expectation.put(filename, add);
+		synchronizer.performActions(taskGenerator.execute(profile, false));
+		assertEquals(lm, new File(new File(testingDst, dirname), filename).lastModified(), "modification time of the copied file");
+
+		// a destination that kept the time of the copy is reported as changed
+		var nothing = new Action(ActionType.NOTHING, Location.NONE, BufferUpdate.NONE, "");
+		expectation.put(dirname, nothing);
+		expectation.put(filename, nothing);
+		taskGenerator.execute(profile, false);
 	}
 
 	@Override
