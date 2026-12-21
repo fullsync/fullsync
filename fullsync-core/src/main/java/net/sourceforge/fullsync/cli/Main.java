@@ -40,7 +40,6 @@ import java.util.concurrent.TimeUnit;
 import jakarta.inject.Inject;
 
 import org.apache.commons.cli.CommandLine;
-import org.apache.commons.cli.CommandLineParser;
 import org.apache.commons.cli.DefaultParser;
 import org.apache.commons.cli.HelpFormatter;
 import org.apache.commons.cli.Option;
@@ -68,11 +67,12 @@ import net.sourceforge.fullsync.event.ShutdownEvent;
 import net.sourceforge.fullsync.impl.FullSyncModule;
 
 public class Main implements Launcher { // NO_UCD
-	private static final Options options = new Options();
+	private static final Options options = createOptions();
 	@SuppressWarnings("unused")
 	private static DaemonSchedulerListener daemonSchedulerListener;
 
-	private static void initOptions() {
+	private static Options createOptions() {
+		var options = new Options();
 		options.addOption("h", "help", false, "this help"); //$NON-NLS-1$ //$NON-NLS-2$
 		options.addOption("v", "verbose", false, "verbose output to stdout"); //$NON-NLS-1$ //$NON-NLS-2$
 		options.addOption("V", "version", false, "display the version and exit"); //$NON-NLS-1$ //$NON-NLS-2$
@@ -100,7 +100,34 @@ public class Main implements Launcher { // NO_UCD
 			.hasArg(false)
 			.build();
 		options.addOption(daemon);
+		options.addOption(removedOption("p", "remoteport", "port")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		options.addOption(removedOption("a", "password", "passwd")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 		// + interactive mode
+		return options;
+	}
+
+	private static Option removedOption(String name, String longName, String argName) {
+		return Option.builder(name)
+			.longOpt(longName)
+			.desc("ignored, the remote interface was removed")
+			.optionalArg(true)
+			.argName(argName)
+			.deprecated()
+			.get();
+	}
+
+	static void warnAboutRemovedOptions(CommandLine line, PrintStream out) {
+		for (var option : line.getOptions()) {
+			if (option.isDeprecated()) {
+				out.printf("Warning: the option -%s / --%s is not supported anymore and is ignored.%n", option.getOpt(),
+					option.getLongOpt());
+			}
+		}
+	}
+
+	static CommandLine parseCommandLine(String... args) throws ParseException {
+		var parser = DefaultParser.builder().setAllowPartialMatching(false).setStripLeadingAndTrailingQuotes(true).get();
+		return parser.parse(options, args);
 	}
 
 	private static void printHelp() {
@@ -143,19 +170,18 @@ public class Main implements Launcher { // NO_UCD
 	}
 
 	public static void startup(String[] args, Launcher launcher) throws Exception {
-		initOptions();
 		var configDir = getConfigDir();
-		CommandLineParser parser = new DefaultParser();
 		CommandLine line = null;
 
 		try {
-			line = parser.parse(options, args);
+			line = parseCommandLine(args);
 		}
 		catch (ParseException ex) {
 			System.err.println(ex.getMessage());
 			printHelp();
 			System.exit(1);
 		}
+		warnAboutRemovedOptions(line, System.err);
 
 		if (line.hasOption('V')) {
 			System.out.printf("FullSync version %s%n", Util.getFullSyncVersion()); //$NON-NLS-1$
